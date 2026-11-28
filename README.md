@@ -26,6 +26,7 @@ USB unplug alerts only apply to USB printers.
 ## Install with Homebrew (optional)
 ```
 brew tap codenpk/usb-printer-relay https://github.com/codenpk/usb-printer-relay
+brew trust codenpk/usb-printer-relay      # newer Homebrew asks you to trust third-party taps
 brew install usb-printer-relay
 usb-printer-relay test        # try it first (nothing is installed)
 usb-printer-relay install     # install and start at login
