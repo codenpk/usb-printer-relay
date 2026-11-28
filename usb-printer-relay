@@ -11,8 +11,12 @@ case "$cmd" in
   install)   exec "$HERE/install.sh" "$@" ;;
   test)      exec "$HERE/install.sh" --test "$@" ;;
   uninstall) exec "$HERE/uninstall.sh" "$@" ;;
-  always-on)  exec "$HERE/install-always-on.sh" "$@" ;;
-  always-off) exec "$HERE/uninstall-always-on.sh" "$@" ;;
+  always-on|always-off)
+    if [ "${PRINTER_RELAY_OS:-$(uname -s)}" = Linux ]; then
+      [ "$cmd" = always-off ] && { echo "Nothing to undo: on Linux, use ./uninstall.sh --queue Q." >&2; exit 1; }
+      echo "On Linux the service starts at login. To start it at boot without logging in: sudo loginctl enable-linger \$USER" >&2; exit 1
+    fi
+    [ "$cmd" = always-on ] && exec "$HERE/install-always-on.sh" "$@" || exec "$HERE/uninstall-always-on.sh" "$@" ;;
   doctor)    exec "$HERE/bin/printer-doctor" "$@" ;;
   version)   cat "$HERE/VERSION" ;;
   *) cat <<EOF

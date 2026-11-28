@@ -3,6 +3,11 @@
 All notable changes. Versions follow the release tags.
 
 ## Unreleased
+- **Linux support (experimental, untested on real hardware).** `./install.sh` on Linux installs a systemd user
+  service that announces the shared CUPS queue through Avahi (`avahi-publish`), with the same offline rename,
+  desktop notifications (`notify-send`) and health check (`bin/printer-doctor-linux`). Unplug detection uses the
+  CUPS usb backend, or the kernel's USB list when that backend is root-only. Not on Linux yet: `--all`,
+  a menu bar icon, an always-on system service (use `loginctl enable-linger`). Windows is not supported.
 
 ## 1.3.0
 - `PRINTERS.md` (tested printers) and a "connection type" question in the tested-printer form.

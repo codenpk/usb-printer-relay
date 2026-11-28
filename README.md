@@ -179,6 +179,23 @@ follows IP and Wi-Fi changes. launchd restarts the relay if it exits.
 - **A duplicate or old entry appears:** Bonjour caches entries for a while. It clears after a
   few minutes.
 
+## Linux (experimental)
+**Not yet tested on real Linux hardware**: the Linux code paths are covered by stub-based tests only. Please
+[report what happens](https://github.com/codenpk/usb-printer-relay/issues).
+
+Install the packages (Debian/Ubuntu: `sudo apt install cups cups-ipp-utils avahi-daemon avahi-utils`), add your
+USB printer in CUPS, then run the same `./install.sh` (or `./install.sh --test` to try it first). It sets up a
+systemd **user** service that announces the queue with Avahi. What differs from the Mac version:
+- Notifications use `notify-send`; there is no menu bar icon. Check with `./doctor.sh QUEUE`.
+- The service starts at login. To start it at boot: `sudo loginctl enable-linger $USER`.
+- `--all` and always-on mode are not available.
+- CUPS with Avahi may already announce shared printers itself; then phones can list the printer twice.
+  The installer and doctor tell you if they see that. The relay then adds the offline rename and unplug alerts.
+- Unplug detection uses the CUPS `usb` backend; if your distribution makes it root-only, it reads the kernel's USB list.
+- Your firewall needs ports 631/tcp and 5353/udp open on the local network.
+
+Windows is not supported: it has no CUPS, so it would need its own print server. That is a separate project.
+
 ## Status
 Tested on macOS 26 with an HP Ink Tank 310 over USB. The relay and installer have been verified
 to advertise the right service type, subtype and TXT record. Printing from a real iOS device

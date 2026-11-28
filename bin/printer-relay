@@ -21,7 +21,14 @@ if [ -z "$QUEUE" ]; then
   exit 1
 fi
 POLL="${PRINTER_RELAY_POLL_SECONDS:-5}"
-USB_BACKEND="${PRINTER_RELAY_USB_BACKEND:-/usr/libexec/cups/backend/usb}"
+# Platform: macOS (default) or Linux. PRINTER_RELAY_OS lets the tests exercise the Linux paths anywhere.
+OS="${PRINTER_RELAY_OS:-$(uname -s)}"
+if [ "$OS" = Linux ]; then
+  CUPS_BIN="$(cups-config --serverbin 2>/dev/null || true)"; CUPS_BIN="${CUPS_BIN:-/usr/lib/cups}"
+  USB_BACKEND="${PRINTER_RELAY_USB_BACKEND:-$CUPS_BIN/backend/usb}"
+else
+  USB_BACKEND="${PRINTER_RELAY_USB_BACKEND:-/usr/libexec/cups/backend/usb}"
+fi
 OFFLINE_AFTER="${PRINTER_RELAY_OFFLINE_AFTER:-2}"
 HEARTBEAT_EVERY=3   # polls between status-file refreshes (menu bar icon)
 
@@ -32,7 +39,11 @@ log() { echo "$(date '+%F %T') printer-relay: $*"; }
 # Always-on mode (installed by install-always-on.sh) runs as a LaunchDaemon: no GUI session, so it
 # must not notify or launch the menu bar app; it only writes status where the app can read it.
 MODE="${PRINTER_RELAY_MODE:-agent}"
-APPDIR="${HOME:-/var/empty}/Library/Application Support/PrinterRelay"
+if [ "$OS" = Linux ]; then
+  APPDIR="${XDG_STATE_HOME:-${HOME:-/var/empty}/.local/state}/usb-printer-relay"
+else
+  APPDIR="${HOME:-/var/empty}/Library/Application Support/PrinterRelay"
+fi
 STATUS_DIR="${PRINTER_RELAY_STATUS_DIR:-$APPDIR}"
 APP="$APPDIR/USB Printer Relay.app"
 app_running() { lsappinfo find bundleid=com.printerrelay.app 2>/dev/null | grep -q .; }
@@ -45,6 +56,11 @@ ensure_app() {
 }
 notify() {
   [ "$MODE" = daemon ] && return 0   # the menu bar app notices the change and notifies for us
+  if [ "$OS" = Linux ]; then
+    # Desktop notification if there is one; otherwise the log line is all there is.
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "USB Printer Relay" "$1" "$2" >/dev/null 2>&1
+    return 0
+  fi
   if [ -d "$APP" ]; then
     printf '%s\n%s\n%s\n' "$(date +%s)$RANDOM" "$1" "$2" > "$APPDIR/notify.txt"
     ensure_app
@@ -58,6 +74,7 @@ notify() {
 case "$QUEUE" in
   --notify) notify "${2:-USB Printer Relay}" "${3:-Test notification}"; exit 0 ;;
   --menubar)
+    [ "$OS" = Linux ] && { echo "There is no menu bar app on Linux; use notifications and 'usb-printer-relay doctor'." >&2; exit 0; }
     case "${2:-}" in
       show) defaults write com.printerrelay.app hidden -bool false; ensure_app ;;
       hide) defaults write com.printerrelay.app hidden -bool true ;;
@@ -129,6 +146,27 @@ refresh_uri() {   # re-read the queue's device only now and then (or while offli
   URI_AGE=$((URI_AGE+1))
 }
 
+# Linux without a runnable CUPS usb backend: match the queue's usb://Make/Model?serial=S against
+# /sys/bus/usb/devices/*/{manufacturer,product,serial}. With a serial, the serial must match.
+# Without one, the model must match (letters and digits only, case ignored). If the URI can't be
+# understood, report "present": a missing alert is better than a false OFFLINE alarm.
+sysfs_present() {
+  local uri="$1" root="${PRINTER_RELAY_SYSFS_USB:-/sys/bus/usb/devices}" rest model serial d p
+  rest="${uri#usb://}"; model="${rest#*/}"; model="${model%%\?*}"
+  case "$rest" in *serial=*) serial="${rest##*serial=}"; serial="${serial%%&*}" ;; *) serial="" ;; esac
+  model="$(printf '%b' "${model//%/\\x}" | tr -cd 'A-Za-z0-9' | tr '[:upper:]' '[:lower:]')"
+  [ -n "$model" ] || return 0
+  for d in "$root"/*; do
+    [ -r "$d/product" ] || continue
+    p="$(tr -cd 'A-Za-z0-9' < "$d/product" | tr '[:upper:]' '[:lower:]')"
+    [ -n "$p" ] || continue
+    case "$p" in *"$model"*) ;; *) case "$model" in *"$p"*) ;; *) continue ;; esac ;; esac
+    [ -z "$serial" ] && return 0
+    [ "$(cat "$d/serial" 2>/dev/null)" = "$serial" ] && return 0
+  done
+  return 1
+}
+
 # Returns 0 if the printer is reachable. Non-USB queues are always considered reachable.
 probe() {
   if [ -n "${PRINTER_RELAY_TEST_STATE_FILE:-}" ]; then
@@ -136,7 +174,13 @@ probe() {
   fi
   refresh_uri
   case "$URI" in usb://*) ;; *) return 0 ;; esac
-  local found; found="$("$USB_BACKEND" 2>/dev/null)"
+  local found=""
+  if [ "$OS" = Linux ] && [ ! -x "$USB_BACKEND" ]; then
+    # The CUPS usb backend is root-only on some distributions; ask the kernel's USB list instead.
+    sysfs_present "$URI" && return 0
+    URI_AGE=999; return 1
+  fi
+  found="$("$USB_BACKEND" 2>/dev/null)"
   case "$found" in *"direct $URI "*) return 0 ;; esac
   # Queue URI without a serial: match on the make/model part.
   case "$URI" in *\?*) ;; *) case "$found" in *"direct $URI?"*) return 0 ;; esac ;; esac
@@ -162,7 +206,12 @@ write_status() { # $1 = online | offline | stopped
 ADV_PID=""; CURRENT_NAME=""
 start_adv() { # $1 service name, $2 note shown to users
   CURRENT_NAME="$1"
-  dns-sd -R "$1" "_ipp._tcp,_universal" local. 631 "${TXT[@]}" "note=$2" >/dev/null 2>&1 &
+  if [ "$OS" = Linux ]; then
+    # Avahi: the _universal subtype is what makes iOS list the printer as AirPrint.
+    avahi-publish -s --subtype=_universal._sub._ipp._tcp "$1" _ipp._tcp 631 "${TXT[@]}" "note=$2" >/dev/null 2>&1 &
+  else
+    dns-sd -R "$1" "_ipp._tcp,_universal" local. 631 "${TXT[@]}" "note=$2" >/dev/null 2>&1 &
+  fi
   ADV_PID=$!
 }
 stop_adv() {

@@ -11,8 +11,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: shellcheck
         run: |
-          shellcheck -S warning -x install.sh uninstall.sh install-always-on.sh uninstall-always-on.sh doctor.sh build-release.sh \
-            lib/user-files.sh usb-printer-relay bin/printer-relay bin/printer-doctor bin/printer-status tests/run.sh
+          shellcheck -S warning -x install.sh uninstall.sh install-always-on.sh uninstall-always-on.sh install-linux.sh uninstall-linux.sh doctor.sh build-release.sh \
+            lib/user-files.sh usb-printer-relay bin/printer-relay bin/printer-doctor bin/printer-doctor-linux bin/printer-status \
+            tests/run.sh tests/run-linux.sh
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux-path tests (stubs; no printer, no root)
+        run: bash tests/run-linux.sh
+      - name: Syntax check
+        run: for f in install-linux.sh uninstall-linux.sh bin/printer-doctor-linux bin/printer-relay; do bash -n "$f"; done
 
   macos:
     runs-on: macos-latest
@@ -23,6 +33,6 @@ jobs:
       - name: Menu bar app compiles
         run: osacompile -s -o "$RUNNER_TEMP/check.app" menubar/menubar.applescript
       - name: Tests (no printer needed)
-        run: /bin/bash tests/run.sh
+        run: /bin/bash tests/run.sh && /bin/bash tests/run-linux.sh
       - name: Release zip builds
         run: ./build-release.sh

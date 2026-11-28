@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stand-in for avahi-publish: record the arguments, then stay alive like the real one.
+[ -n "${STUB_AVAHI_LOG:-}" ] && printf '%s\n' "$*" > "$STUB_AVAHI_LOG"
+exec sleep 30
