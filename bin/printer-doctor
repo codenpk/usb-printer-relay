@@ -61,6 +61,10 @@ case "$URI" in
       fi
     fi ;;
   "") warn "Could not read the queue's device." ;;
+  ippusb://*|*usb://*|*:/usb/*)
+    warn "This queue is a USB printer that uses the '${URI%%:*}' connection, which unplug alerts cannot watch yet." \
+      "Printing and sharing work normally, but the relay will always report it as connected. Please tell us which connection you have: https://github.com/codenpk/usb-printer-relay/issues/3"
+    ;;
   dnssd://*|ipp://*|ipps://*)
     warn "This queue is a network printer (${URI%%\?*}), not a USB printer." \
       "If it supports AirPrint, phones already see it directly and this relay would add a duplicate. USB Printer Relay is made for printers connected by USB."
@@ -77,6 +81,15 @@ else
 fi
 if printf '%s' "$STATE" | grep -q 'offline-report'; then
   warn "CUPS reports the printer as offline." "Jobs wait and print by themselves once the printer is reachable again."
+fi
+
+# 2b. Printer driver that cannot run on this Mac (common with old Intel-only drivers on Apple Silicon).
+CUPS_LOG="${PRINTER_RELAY_CUPS_LOG:-/var/log/cups/error_log}"
+if [ -r "$CUPS_LOG" ] && tail -n 400 "$CUPS_LOG" 2>/dev/null | grep -qE 'Bad CPU type in executable|Job stopped due to filter errors'; then
+  warn "The CUPS log shows print jobs failing in the printer driver ('Bad CPU type' or filter errors)." \
+    "This usually means the printer's driver does not run on this Mac (for example an Intel-only driver on Apple Silicon), so even printing from the Mac fails. Look for an Apple Silicon driver; for many models: https://github.com/theshiver/apple-silicon-printer-drivers (old Canon CAPT lasers: https://github.com/darkvision77/captppd). Sharing can't fix a printer the Mac itself can't print to."
+else
+  ok "No printer-driver failures in the recent CUPS log."
 fi
 
 # 3. Jobs

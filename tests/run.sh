@@ -57,7 +57,7 @@ if has "probe: online" "$out"; then ok "busy printing but not listed -> online";
 
 echo "Status summary for the menu bar"
 H="$(mktemp -d)"; D="$H/Library/Application Support/PrinterRelay"; mkdir -p "$D"
-st() { HOME="$H" "$ROOT/bin/printer-status" | grep '^overall' ; }
+st() { HOME="$H" PRINTER_RELAY_EXTRA_STATUS_DIR="$H/no-such-dir" "$ROOT/bin/printer-status" | grep '^overall' ; }
 w() { printf 'state=%s\nmodel=M\njobs=%s\nqueue=%s\n' "$2" "${3:-0}" "$1" > "$D/status-$1.txt"; }
 [ "$(st)" = "overall|none" ] && ok "no relay -> none" || bad "no relay -> none" "$(st)"
 w A online;   [ "$(st)" = "overall|online" ]  && ok "online relay -> online" || bad "online relay -> online" "$(st)"
@@ -117,6 +117,28 @@ out="$("$ROOT/install-always-on.sh" --queue 'bad;name' 2>&1 || true)"
 has "unsupported characters" "$out" && ok "unsafe queue names are rejected" || bad "unsafe queue names are rejected" "$out"
 out="$("$ROOT/uninstall-always-on.sh" 2>&1 || true)"
 has "Usage" "$out" && ok "uninstaller without arguments shows usage" || bad "uninstaller without arguments shows usage" "$out"
+
+echo "USB-like connection types without unplug alerts"
+expect "ippusb:// queue -> says detection is unavailable" color300 "ippusb://HP/ipp/print?uuid=1" "" "detection: unavailable (ippusb"
+expect "captusb:// queue -> says detection is unavailable" color300 "captusb://Canon/LBP3200?drv=capt&serial=1" "" "detection: unavailable (captusb"
+expect "plain usb:// queue -> detection works"            color300 "$URI" "$LISTED" "detection: usb"
+expect "network queue -> not applicable"                  color300 "ipp://p.local/ipp" "" "detection: not applicable"
+Q_IPPUSB="E|ippusb://HP/ipp/print?uuid=1|true"
+out="$(all color300 "$Q1"$'\n'"$Q_IPPUSB" 2>&1)"
+has "Skipping 'E'" "$out" && has "A|" "$out" && ok "--all explains why an ippusb:// queue is skipped" || bad "--all explains why an ippusb:// queue is skipped" "$out"
+doc() { # fixture uri cupslog -> doctor output (stubs; takes ~3s because of the Bonjour browse)
+  STUB_FIXTURE="$1" STUB_DEVICE_URI="$2" STUB_USB_LINES="direct $URI x" PRINTER_RELAY_CUPS_LOG="$3" PRINTER_RELAY_EXTRA_STATUS_DIR=/nonexistent "$ROOT/bin/printer-doctor" Q 2>&1
+}
+LOGBAD="$(mktemp)"; LOGOK="$(mktemp)"
+printf 'E [28/Nov/2026:10:00:00 +0530] [Job 9] Bad CPU type in executable\n' > "$LOGBAD"
+printf 'I [28/Nov/2026:10:00:00 +0530] [Job 9] Job completed.\n' > "$LOGOK"
+out="$(doc color300 "$URI" "$LOGBAD")"
+has "Bad CPU type" "$out" && has "apple-silicon-printer-drivers" "$out" && ok "doctor flags driver failures and points to Apple Silicon drivers" || bad "doctor flags driver failures" "$(echo "$out" | head -8)"
+out="$(doc color300 "$URI" "$LOGOK")"
+has "No printer-driver failures" "$out" && ok "doctor is quiet when the CUPS log is clean" || bad "doctor is quiet when the CUPS log is clean"
+out="$(doc color300 "ippusb://HP/ipp/print?uuid=1" "$LOGOK")"
+has "'ippusb' connection, which unplug alerts cannot watch" "$out" && ok "doctor warns for ippusb:// queues" || bad "doctor warns for ippusb:// queues" "$(echo "$out" | head -6)"
+rm -f "$LOGBAD" "$LOGOK"
 
 echo
 echo "$PASS passed, $FAIL failed"

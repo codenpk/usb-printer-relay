@@ -190,13 +190,27 @@ go_offline() {
     "$MODEL is not detected on USB. Check the cable and that it is powered on. Jobs from iPhones will wait and print when it is back."
 }
 
+# Unplug detection only understands plain usb:// queues. Other USB-style connections (ippusb://,
+# vendor backends such as captusb://) are reported as connected, so say that plainly.
+detection_note() {
+  refresh_uri
+  case "$URI" in
+    usb://*|"") echo "detection: usb" ;;
+    ippusb://*|*usb://*|*:/usb/*) echo "detection: unavailable (${URI%%:*} connection: unplug alerts need a plain usb:// connection)" ;;
+    *) echo "detection: not applicable (not a USB queue)" ;;
+  esac
+}
+
 # Dry run (used by the tests): show what would be advertised, then exit without advertising.
 if [ "${PRINTER_RELAY_DRY_RUN:-}" = 1 ]; then
   printf 'txt: %s\n' "${TXT[@]}"
   echo "name: $ONLINE_NAME"
+  detection_note
   if probe; then echo "probe: online"; else echo "probe: offline"; fi
   exit 0
 fi
+
+case "$(detection_note)" in *unavailable*) log "note: $(detection_note)" ;; esac
 
 # ---- main loop --------------------------------------------------------------
 mkdir -p "$STATUS_DIR"

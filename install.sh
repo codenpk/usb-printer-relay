@@ -38,7 +38,14 @@ if [ "$ALL" = 1 ]; then
     [ -n "$q" ] || continue
     is_shared "$q" || continue
     u="$(lpstat -v "$q" 2>/dev/null | sed -n 's/^device for [^:]*: //p' | head -1)"
-    case "$u" in usb://*) ;; *) continue ;; esac
+    case "$u" in
+      usb://*) ;;
+      ippusb://*|*usb://*|*:/usb/*)
+        echo "Skipping '$q': a USB printer using the '${u%%:*}' connection (unplug alerts not available for it)." >&2
+        echo "  To share it anyway: ./install.sh --queue $q" >&2
+        continue ;;
+      *) continue ;;
+    esac
     m="$(ipptool -tv "ipp://localhost/printers/$q" get-printer-attributes.test 2>/dev/null \
       | sed -n 's/^ *printer-make-and-model ([^)]*) = //p' | head -1)"
     LIST="$LIST$q|${m:-$q}"$'\n'
@@ -90,6 +97,11 @@ lpstat -p "$QUEUE" >/dev/null 2>&1 || { echo "No such queue: $QUEUE" >&2; exit 1
 # 1b. Network printers that support AirPrint are already visible to phones; relaying one would
 #     only add a duplicate. This tool is for printers connected by USB.
 QURI="$(lpstat -v "$QUEUE" 2>/dev/null | sed -n 's/^device for [^:]*: //p' | head -1)"
+case "$QURI" in
+  ippusb://*|*usb://*|*:/usb/*)
+    echo "Note: '$QUEUE' is a USB printer that uses the '${QURI%%:*}' connection. Sharing works, but unplug"
+    echo "alerts only cover plain usb:// connections, so this printer will always be shown as connected." ;;
+esac
 case "$QURI" in
   dnssd://*|ipp://*|ipps://*)
     echo "Queue '$QUEUE' is a network printer (${QURI%%\?*}), not a USB printer."
