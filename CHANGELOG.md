@@ -3,6 +3,8 @@
 All notable changes. Versions follow the release tags.
 
 ## Unreleased
+
+## 1.3.0
 - `PRINTERS.md` (tested printers) and a "connection type" question in the tested-printer form.
 - README and website: what to do when the Mac itself can't print to the USB printer (links to
   Apple Silicon driver projects; not bundled).
