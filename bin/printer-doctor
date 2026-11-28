@@ -46,7 +46,11 @@ case "$URI" in
       fi
     fi ;;
   "") warn "Could not read the queue's device." ;;
-  *)  ok "Queue uses a network/other connection (${URI%%\?*}); USB check skipped." ;;
+  dnssd://*|ipp://*|ipps://*)
+    warn "This queue is a network printer (${URI%%\?*}), not a USB printer." \
+      "If it supports AirPrint, phones already see it directly and this relay would add a duplicate. USB Printer Relay is made for printers connected by USB."
+    ;;
+  *)  ok "Queue uses a different connection (${URI%%\?*}); USB check skipped." ;;
 esac
 
 # 2. Queue state

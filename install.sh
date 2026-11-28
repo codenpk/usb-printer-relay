@@ -41,6 +41,16 @@ fi
 case "$QUEUE" in *[!A-Za-z0-9_.-]*|"") echo "Queue name '$QUEUE' has unsupported characters." >&2; exit 1 ;; esac
 lpstat -p "$QUEUE" >/dev/null 2>&1 || { echo "No such queue: $QUEUE" >&2; exit 1; }
 
+# 1b. Network printers that support AirPrint are already visible to phones; relaying one would
+#     only add a duplicate. This tool is for printers connected by USB.
+QURI="$(lpstat -v "$QUEUE" 2>/dev/null | sed -n 's/^device for [^:]*: //p' | head -1)"
+case "$QURI" in
+  dnssd://*|ipp://*|ipps://*)
+    echo "Queue '$QUEUE' is a network printer (${QURI%%\?*}), not a USB printer."
+    echo "If it supports AirPrint, your iPhone already sees it, and this would add a duplicate entry."
+    confirm "Continue anyway?" || { echo "Nothing installed."; exit 1; } ;;
+esac
+
 # 2. The queue must be shared for other devices to print to it.
 if ! is_shared "$QUEUE"; then
   echo "Queue '$QUEUE' is not shared, so iPhones could not print to it."
