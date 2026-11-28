@@ -18,8 +18,8 @@ Any USB printer your Mac can already print to, from any brand, not just HP. The 
 look at the brand. It uses the printer queue macOS already created for your USB printer.
 If it prints from the Mac, it can print from the phone.
 
-Tested so far: **HP Ink Tank 310 (USB)**. If you try another USB printer, please report what
-worked. Printers that macOS can't print to over USB, such as some very old "Windows-only"
+Tested so far: **HP Ink Tank 310 (USB)**. If you try another USB printer, please
+[report what worked](https://github.com/codenpk/usb-printer-relay/issues/new?template=tested-printer.yml). Printers that macOS can't print to over USB, such as some very old "Windows-only"
 models, won't work. Printers on the network instead of USB also work for sharing, but the
 USB unplug alerts only apply to USB printers.
 

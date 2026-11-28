@@ -39,14 +39,14 @@ case "$URI" in
           "You probably have a duplicate queue. Install the relay for the working one (./install.sh --queue ${OTHER%%,*}), then remove this one (./uninstall.sh --queue $QUEUE) and delete the unused queue in System Settings > Printers & Scanners."
       elif [ -n "$FOUND" ]; then
         fail "The Mac sees a USB printer, but not the one this queue uses." \
-          "This queue points at an old connection ($URI). In System Settings > Printers & Scanners, remove the printer and add it again, then re-run ./install.sh."
+          "This queue points at an old connection (${URI%%\?*}). In System Settings > Printers & Scanners, remove the printer and add it again, then re-run ./install.sh."
       else
         fail "The Mac cannot see the printer on USB." \
           "Turn the printer on, reseat the USB cable at both ends, and try another port or a different cable (avoid unpowered hubs)."
       fi
     fi ;;
   "") warn "Could not read the queue's device." ;;
-  *)  ok "Queue uses a network/other connection ($URI); USB check skipped." ;;
+  *)  ok "Queue uses a network/other connection (${URI%%\?*}); USB check skipped." ;;
 esac
 
 # 2. Queue state
@@ -83,7 +83,7 @@ else
 fi
 IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
 if [ -n "$IP" ] && nc -z -w2 "$IP" 631 2>/dev/null; then
-  ok "Print service is reachable on the network ($IP:631)."
+  ok "Print service is reachable on the network (port 631)."
 else
   fail "Nothing is listening on the network for printing." "Turn on Printer Sharing: System Settings > General > Sharing."
 fi

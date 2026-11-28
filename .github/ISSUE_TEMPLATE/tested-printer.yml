@@ -1,0 +1,77 @@
+name: Tested USB printer report
+description: Tell us which USB printer you tried, and whether it worked.
+title: "[Tested] <brand and model>"
+labels: ["tested-printer"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! Reports like this build the list of USB printers that work.
+        **Privacy:** the output of `./doctor.sh` contains no IP address or serial number, but
+        glance over anything you paste and remove what you don't want public.
+  - type: input
+    id: printer
+    attributes:
+      label: Printer brand and model
+      placeholder: "HP Ink Tank 310"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works fully
+        - Works, with problems (describe below)
+        - Does not work
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How is the printer connected to the Mac?
+      options:
+        - USB cable
+        - Network (Wi-Fi or Ethernet)
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: What did you test?
+      options:
+        - label: Printed a PDF or document from an iPhone or iPad
+        - label: Printed a photo
+        - label: Printed a multi-page document
+        - label: Unplugged the USB cable (a notification appeared and the printer showed "OFFLINE - check USB" on the phone)
+        - label: Plugged it back in (the name returned to normal and waiting jobs printed)
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "macOS 26.1"
+    validations:
+      required: true
+  - type: input
+    id: ios
+    attributes:
+      label: iOS / iPadOS version
+      placeholder: "iOS 26.1"
+  - type: input
+    id: version
+    attributes:
+      label: USB Printer Relay version
+      placeholder: "1.1.0 (see the VERSION file)"
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of ./doctor.sh YOUR_QUEUE
+      description: Run it in the unzipped folder (find your queue name with `lpstat -e`).
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: Problems, workarounds, print quality, anything unusual.
