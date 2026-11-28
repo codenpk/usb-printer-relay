@@ -68,6 +68,13 @@ silent failures:
   sends a job anyway, it waits in the queue and prints once the printer returns.
   The name goes back to normal on its own.
 
+## When the Mac sleeps
+The Mac does the printing, so the safest setup is to keep it awake while you need to print. A
+sleeping Mac may stay reachable if "Wake for network access" is on and your network has a
+Bonjour sleep proxy (an Apple TV or HomePod, for example). **This has not been tested with this
+project.** `./doctor.sh QUEUE` shows both settings. If you try it (sleep the Mac, then print from
+your phone), please [tell us what happened](https://github.com/codenpk/usb-printer-relay/issues).
+
 ## Menu bar icon
 While the relay runs, a printer icon shows in the menu bar. It turns into a warning triangle
 when the printer is offline or the relay stops responding. The menu shows the printer's

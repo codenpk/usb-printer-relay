@@ -7,6 +7,7 @@ if [ -z "$QUEUE" ]; then echo "Usage: printer-doctor QUEUE"; echo "Queues:"; lps
 BAD=0
 ok()   { echo "  [ OK ] $1"; }
 warn() { echo "  [WARN] $1"; [ -n "${2:-}" ] && echo "         -> $2"; }
+info() { echo "  [INFO] $1"; [ -n "${2:-}" ] && echo "         -> $2"; }
 fail() { echo "  [FAIL] $1"; [ -n "${2:-}" ] && echo "         -> $2"; BAD=$((BAD+1)); }
 
 echo "USB Printer Relay check for '$QUEUE'"
@@ -113,8 +114,11 @@ if [ -f "$SF" ]; then
     case "$k" in state) RSTATE=$v ;; adname) ADNAME=$v ;; esac
   done < "$SF"
 fi
-TMP="$(mktemp)"
-( dns-sd -B _ipp._tcp,_universal local. >"$TMP" 2>&1 & p=$!; sleep 3; kill $p 2>/dev/null )
+TMP="$(mktemp)"; SPTMP="$(mktemp)"
+# Browse for the printer and for Bonjour sleep proxies at the same time (one 3-second wait).
+( dns-sd -B _ipp._tcp,_universal local. >"$TMP" 2>&1 & p=$!
+  dns-sd -B _sleep-proxy._udp local. >"$SPTMP" 2>&1 & p2=$!
+  sleep 3; kill $p $p2 2>/dev/null )
 if [ -n "$ADNAME" ] && grep -qF "$ADNAME" "$TMP"; then
   if [ "$RSTATE" = "offline" ] && [ "$USB_STATE" != "ok" ]; then
     warn "Phones currently see the printer as \"$ADNAME\"." "Fix the USB connection; the name returns to normal automatically."
@@ -128,7 +132,28 @@ if [ -n "$ADNAME" ] && grep -qF "$ADNAME" "$TMP"; then
 else
   fail "No AirPrint advertisement found on the network." "Check the relay log: ~/Library/Logs/PrinterRelay-$QUEUE.log. Some Wi-Fi networks block Bonjour (guest/isolated networks)."
 fi
-rm -f "$TMP"
+# 6. Sleep (information only: whether phones can still print while the Mac sleeps depends on the
+#    network and the Mac, and is not something this check can promise).
+WOMP="$(pmset -g 2>/dev/null | awk '$1=="womp"{print $2}')"
+if grep -q 'Add' "$SPTMP"; then
+  SP="found"
+else
+  SP="none"
+fi
+if [ "$WOMP" = "0" ]; then
+  info "\"Wake for network access\" is OFF. When the Mac sleeps, the printer will disappear from phones." \
+    "To keep it reachable, turn it on in System Settings > Battery (or Energy) > Options, or keep the Mac awake."
+elif [ "$WOMP" = "1" ]; then
+  info "\"Wake for network access\" is on."
+fi
+if [ "$SP" = "none" ]; then
+  info "No Bonjour sleep proxy (for example an Apple TV or HomePod) was found on this network." \
+    "Without one, a sleeping Mac usually can't answer phones. The simplest fix is to keep the Mac awake while you need to print."
+else
+  info "A Bonjour sleep proxy was found on this network, which can help a sleeping Mac stay discoverable." \
+    "This is not a guarantee: test it by putting the Mac to sleep and printing from your phone."
+fi
+rm -f "$TMP" "$SPTMP"
 
 echo
 if [ "$BAD" -eq 0 ]; then echo "Result: no problems found."; else echo "Result: $BAD problem(s) found. See the [FAIL] lines above."; fi

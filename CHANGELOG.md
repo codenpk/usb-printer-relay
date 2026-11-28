@@ -3,6 +3,8 @@
 All notable changes. Versions follow the release tags.
 
 ## Unreleased
+- Health check reports "Wake for network access" and whether a Bonjour sleep proxy exists (information only).
+- Installer and health check warn when the chosen queue is a network printer (likely already AirPrint-capable).
 - Tests that need no printer (`tests/run.sh`) and CI (shellcheck, syntax, app compile, tests).
 - `PRINTER_RELAY_DRY_RUN=1` prints what would be advertised without advertising (used by the tests).
 - First launch sends a test notification and offers to open Notification Settings, because
