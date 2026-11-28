@@ -89,9 +89,18 @@ TXT=(
   "Copies=T" "Transparent=T" "Binary=T" "Fax=F" "Scan=F" "priority=0"
   "kind=document,envelope,photo" "printer-state=3" "printer-type=0x809046"
 )
-# URF is required by iOS to treat the printer as AirPrint; only when CUPS can take image/urf.
+# URF tells iOS how to send raster jobs. Build it from what this queue really supports
+# (colour, raster resolutions) instead of a fixed guess; only when CUPS can take image/urf.
+RES_LIST="$(attr pwg-raster-document-resolution-supported)"
+[ -z "$RES_LIST" ] && RES_LIST="$(attr printer-resolution-default)"
+RES_NUMS="$(printf '%s' "$RES_LIST" | grep -oE '[0-9]+' | sort -n)"
+RS_MIN="$(printf '%s\n' "$RES_NUMS" | head -1)"; RS_MAX="$(printf '%s\n' "$RES_NUMS" | tail -1)"
+RS_MIN="${RS_MIN:-300}"; RS_MAX="${RS_MAX:-$RS_MIN}"
+RS="RS$RS_MIN"; [ "$RS_MAX" != "$RS_MIN" ] && RS="RS$RS_MIN-$RS_MAX"
+URF_VALUE="CP1,W8"; [ "$COLOR" = T ] && URF_VALUE="$URF_VALUE,SRGB24"
+URF_VALUE="$URF_VALUE,$RS,V1.4"
 case ",$PDL," in
-  *,image/urf,*) TXT+=("URF=CP1,W8,SRGB24,RS300,V1.4") ;;
+  *,image/urf,*) TXT+=("URF=$URF_VALUE") ;;
   *)             TXT+=("URF=none") ;;
 esac
 

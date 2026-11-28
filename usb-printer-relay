@@ -1,0 +1,25 @@
+#!/bin/bash
+# usb-printer-relay <command>  - one entry point for everything
+set -eu
+self="$0"
+while [ -L "$self" ]; do   # resolve symlinks (Homebrew links this into its bin folder)
+  t="$(readlink "$self")"; case "$t" in /*) self="$t" ;; *) self="$(dirname "$self")/$t" ;; esac
+done
+HERE="$(cd "$(dirname "$self")" && pwd)"
+cmd="${1:-help}"; [ $# -gt 0 ] && shift
+case "$cmd" in
+  install)   exec "$HERE/install.sh" "$@" ;;
+  test)      exec "$HERE/install.sh" --test "$@" ;;
+  uninstall) exec "$HERE/uninstall.sh" "$@" ;;
+  doctor)    exec "$HERE/bin/printer-doctor" "$@" ;;
+  version)   cat "$HERE/VERSION" ;;
+  *) cat <<EOF
+USB Printer Relay for Mac $(cat "$HERE/VERSION")
+
+  usb-printer-relay test [--queue Q]         try it from your phone first (nothing installed)
+  usb-printer-relay install [--queue Q]      install and start at login
+  usb-printer-relay doctor QUEUE             plain-English health check
+  usb-printer-relay uninstall --queue Q|--all
+EOF
+  ;;
+esac

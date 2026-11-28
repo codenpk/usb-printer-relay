@@ -87,6 +87,13 @@ if [ -n "$IP" ] && nc -z -w2 "$IP" 631 2>/dev/null; then
 else
   fail "Nothing is listening on the network for printing." "Turn on Printer Sharing: System Settings > General > Sharing."
 fi
+FW=/usr/libexec/ApplicationFirewall/socketfilterfw
+if [ -x "$FW" ] && "$FW" --getblockall 2>/dev/null | grep -q 'set to enabled'; then
+  fail "The macOS firewall is set to block ALL incoming connections, so phones cannot print." \
+    "System Settings > Network > Firewall > Options: turn off 'Block all incoming connections'."
+else
+  ok "The macOS firewall is not blocking incoming print jobs."
+fi
 # 5. Relay
 LABEL="com.printerrelay.$(printf '%s' "$QUEUE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9.\n-' '-')"
 if launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | grep -q 'state = running'; then

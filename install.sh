@@ -1,15 +1,18 @@
 #!/bin/bash
 # Installs an USB Printer Relay LaunchAgent for one shared CUPS queue.
-# Usage: ./install.sh [--queue QUEUE] [--name "Display name"] [--yes]
+# Usage: ./install.sh [--queue QUEUE] [--name "Display name"] [--yes] [--test]
+#   --test  advertise the printer in the foreground (Ctrl-C to stop) without installing,
+#           so you can try printing from your iPhone first.
 set -eu
 
-QUEUE=""; NAME=""; YES=0
+QUEUE=""; NAME=""; YES=0; TEST=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --queue) QUEUE="$2"; shift 2 ;;
     --name)  NAME="$2";  shift 2 ;;
     --yes|-y) YES=1; shift ;;
-    -h|--help) sed -n '2,3p' "$0"; exit 0 ;;
+    --test)  TEST=1; shift ;;
+    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
@@ -67,8 +70,21 @@ if ! nc -z -w2 "$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2
   echo "  Turn on Printer Sharing: System Settings > General > Sharing > Printer Sharing."
 fi
 
-# 4. Install files and the LaunchAgent.
 LABEL="com.printerrelay.$(printf '%s' "$QUEUE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9.\n-' '-')"
+
+# Test mode: run in the foreground, install nothing.
+if [ "$TEST" = 1 ]; then
+  if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
+    echo "The relay for '$QUEUE' is already installed and running; try printing from your phone now,"
+    echo "or run ./uninstall.sh --queue $QUEUE first to test from scratch." >&2
+    exit 1
+  fi
+  echo "Test mode: advertising '$QUEUE' until you press Ctrl-C. Nothing is installed."
+  echo "On your iPhone open Share > Print > Select Printer and print something."
+  exec "$SRC/bin/printer-relay" "$QUEUE" "${NAME:-USB Printer Relay (test)}"
+fi
+
+# 4. Install files and the LaunchAgent.
 APPDIR="$HOME/Library/Application Support/PrinterRelay"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/PrinterRelay-$QUEUE.log"

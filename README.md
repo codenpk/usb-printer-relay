@@ -23,6 +23,15 @@ Tested so far: **HP Ink Tank 310 (USB)**. If you try another USB printer, please
 models, won't work. Printers on the network instead of USB also work for sharing, but the
 USB unplug alerts only apply to USB printers.
 
+## Install with Homebrew (optional)
+```
+brew tap codenpk/usb-printer-relay https://github.com/codenpk/usb-printer-relay
+brew install usb-printer-relay
+usb-printer-relay test        # try it first (nothing is installed)
+usb-printer-relay install     # install and start at login
+```
+Other commands: `usb-printer-relay doctor QUEUE`, `usb-printer-relay uninstall --queue QUEUE`.
+
 ## Requirements
 - macOS with your USB printer added in **System Settings > Printers & Scanners**
 - **Printer Sharing** turned on: System Settings > General > Sharing > Printer Sharing
@@ -37,6 +46,9 @@ USB unplug alerts only apply to USB printers.
 ```
 ./install.sh
 ```
+Want to try it before installing anything? Run `./install.sh --test`. It advertises your USB
+printer in the foreground until you press Ctrl-C, so you can check printing from your phone first.
+
 The installer lists your printer queues and asks which one to share. You can also pass
 options: `./install.sh --queue MY_QUEUE --name "Office Printer" --yes`
 
@@ -90,7 +102,7 @@ with a plain-English fix.
 
 ## How it works
 `bin/printer-relay` asks CUPS what the queue supports (PDF, URF, PWG-Raster, JPEG, PNG,
-colour, duplex). It then registers an `_ipp._tcp` service with the `_universal` subtype,
+colour, duplex, raster resolution) and builds the URF line iOS uses from those capabilities. It then registers an `_ipp._tcp` service with the `_universal` subtype,
 which is what iOS looks for, through macOS's own `dns-sd`. The advertised formats come from
 the queue, not from a fixed list. Because macOS's mDNSResponder publishes the record, it
 follows IP and Wi-Fi changes. launchd restarts the relay if it exits.
@@ -116,6 +128,11 @@ follows IP and Wi-Fi changes. launchd restarts the relay if it exits.
 Tested on macOS 26 with an HP Ink Tank 310 over USB. The relay and installer have been verified
 to advertise the right service type, subtype and TXT record. Printing from a real iOS device
 hasn't been verified yet, so test it on your own device before relying on it.
+
+## Acknowledgements
+[AirPrint Bridge](https://github.com/sapireli/AirPrint_Bridge) (MIT) inspired two ideas here:
+advertising the printer's real capabilities to iOS, and a test mode to try the setup before
+installing. The code in this project is independently written.
 
 ## Trademarks and license
 "AirPrint" is a trademark of Apple Inc. This project is independent and is not affiliated
