@@ -3,6 +3,7 @@
 All notable changes. Versions follow the release tags.
 
 ## Unreleased
+- README: sleep behaviour tested once (printing from a phone worked while the Mac was asleep); asks for reports on the setup.
 
 ## 1.3.0
 - `PRINTERS.md` (tested printers) and a "connection type" question in the tested-printer form.
