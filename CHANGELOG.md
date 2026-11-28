@@ -3,6 +3,12 @@
 All notable changes. Versions follow the release tags.
 
 ## Unreleased
+- `PRINTERS.md` (tested printers) and a "connection type" question in the tested-printer form.
+- README and website: what to do when the Mac itself can't print to the USB printer (links to
+  Apple Silicon driver projects; not bundled).
+- Health check warns about printer drivers failing in the CUPS log (`Bad CPU type`, filter errors).
+- Installer, `--all`, health check and relay log say when unplug alerts can't watch a connection type
+  (`ippusb://`, vendor USB backends).
 - Optional **always-on mode** (`install-always-on.sh` / `usb-printer-relay always-on`): shares the USB
   printer from boot, before login, as a system service running as `nobody` from root-owned files.
   The menu bar app notifies for it while you are logged in. Undo with `uninstall-always-on.sh`.

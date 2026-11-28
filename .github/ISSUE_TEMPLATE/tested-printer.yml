@@ -35,6 +35,17 @@ body:
         - Network (Wi-Fi or Ethernet)
     validations:
       required: true
+  - type: dropdown
+    id: uri_type
+    attributes:
+      label: Connection type (from `lpstat -v`, only the part before `://`)
+      description: Don't paste the whole line; it contains your printer's serial number.
+      options:
+        - usb
+        - ippusb
+        - Another USB-style type (for example captusb), say which below
+        - Network (ipp, dnssd, socket, lpd)
+        - I don't know
   - type: checkboxes
     id: checks
     attributes:

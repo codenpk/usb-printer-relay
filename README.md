@@ -13,13 +13,28 @@ your phone, instead of print jobs silently disappearing.
   in plain English.
 - No Python and no extra software. It uses only tools that ship with macOS.
 
+## My USB printer doesn't print from the Mac at all
+USB Printer Relay only shares a printer your Mac can **already print to**. Check first: print a
+test page from the Mac (System Settings > Printers & Scanners > your printer > Print Test Page).
+`lpinfo -v` lists what macOS can see; a `usb://` line means the printer is found.
+
+If the Mac can't print to it (many old printers have drivers that never moved to Apple Silicon,
+and the health check will say so when it sees `Bad CPU type` errors), these separate projects may help:
+- [apple-silicon-printer-drivers](https://github.com/theshiver/apple-silicon-printer-drivers): drivers
+  for thousands of Canon, Epson, HP, Brother and other models.
+- [captppd](https://github.com/darkvision77/captppd): a driver for a few old Canon CAPT laser printers (LBP800/810/1120/1210/3200).
+
+They are not part of this project and are under their own (GPL) licences; we only link to them.
+Once the Mac can print, come back and run the installer.
+
 ## Which USB printers work?
 Any USB printer your Mac can already print to, from any brand, not just HP. The relay doesn't
 look at the brand. It uses the printer queue macOS already created for your USB printer.
 If it prints from the Mac, it can print from the phone.
 
 Tested so far: **HP Ink Tank 310 (USB)**. If you try another USB printer, please
-[report what worked](https://github.com/codenpk/usb-printer-relay/issues/new?template=tested-printer.yml). Printers that macOS can't print to over USB, such as some very old "Windows-only"
+[report what worked](https://github.com/codenpk/usb-printer-relay/issues/new?template=tested-printer.yml).
+See the [list of tested printers](PRINTERS.md). Printers that macOS can't print to over USB, such as some very old "Windows-only"
 models, won't work. Printers on the network instead of USB also work for sharing, but the
 USB unplug alerts only apply to USB printers.
 

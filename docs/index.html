@@ -164,7 +164,7 @@ usb-printer-relay install   # install and start at login</pre>
           <tr><td>Printers macOS can’t print to over USB (some very old “Windows-only” models)</td><td><span class="tag">Won’t work</span></td></tr>
         </tbody>
       </table>
-      <p style="margin-top:14px">Tried another printer? <a href="https://github.com/codenpk/usb-printer-relay/issues/new?template=tested-printer.yml">Tell us whether it worked</a>. That’s how this list grows.</p>
+      <p style="margin-top:14px">See the <a href="https://github.com/codenpk/usb-printer-relay/blob/main/PRINTERS.md">full list of tested printers</a>. Tried another one? <a href="https://github.com/codenpk/usb-printer-relay/issues/new?template=tested-printer.yml">Tell us whether it worked</a>. That’s how this list grows.</p>
     </section>
 
     <section id="faq">
@@ -173,6 +173,7 @@ usb-printer-relay install   # install and start at login</pre>
       <details><summary>Is it free?</summary><p>Yes. It’s open source under the MIT license. You can read the code, change it and share it.</p></details>
       <details><summary>What happens if I unplug the printer?</summary><p>You get a notification on the Mac, the menu bar icon turns into a warning, and the printer shows as “OFFLINE - check USB” on phones. Jobs sent in the meantime wait and print when the printer is back.</p></details>
       <details><summary>Does it change my Mac’s security settings?</summary><p>It doesn’t change global print settings. If your printer is shared only with specific users, the installer asks before allowing anyone on your local network to print to it, because iPhones print anonymously.</p></details>
+      <details><summary>My printer doesn’t print from the Mac at all</summary><p>This tool shares a printer your Mac can already print to. If your Mac can’t print to it, often because an old driver never moved to Apple Silicon, try <a href="https://github.com/theshiver/apple-silicon-printer-drivers">apple-silicon-printer-drivers</a> first (or <a href="https://github.com/darkvision77/captppd">captppd</a> for a few old Canon CAPT lasers). They are separate projects. Then come back here.</p></details>
       <details><summary>How is this different from other tools?</summary><p>Tools like <a href="https://github.com/sapireli/AirPrint_Bridge">AirPrint Bridge</a>, <a href="https://apps.apple.com/us/app/air-printer-printer-server/id929399895">Air Printer</a> and Printopia can also share a Mac’s printer with iPhones. This one is built around USB printers: alerts when the cable is pulled, a menu bar status icon and a health check.</p></details>
     </section>
   </div>
