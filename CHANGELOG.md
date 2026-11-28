@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes. Versions follow the release tags.
+
+## Unreleased
+- Tests that need no printer (`tests/run.sh`) and CI (shellcheck, syntax, app compile, tests).
+- `PRINTER_RELAY_DRY_RUN=1` prints what would be advertised without advertising (used by the tests).
+- First launch sends a test notification and offers to open Notification Settings, because
+  macOS does not always ask for notification permission.
+- Menu: **Send Test Notification** and **Notification Settings…**.
+
+## 1.2.0
+- Homebrew formula (`brew tap codenpk/usb-printer-relay https://github.com/codenpk/usb-printer-relay`).
+- `./install.sh --test` / `usb-printer-relay test`: try printing from your phone before installing.
+- The URF line is built from the queue's real colour support and raster resolutions.
+- Health check flags the macOS firewall option "Block all incoming connections".
+- One `usb-printer-relay` command: `test`, `install`, `doctor`, `uninstall`, `version`.
+- Menu bar **Quit USB Printer Relay…**.
+
+## 1.1.1
+- Privacy: the health check no longer prints the local IP address or the printer's USB serial number.
+- Issue templates: tested-printer report and bug report.
+
+## 1.1.0
+- Menu bar **Quit** option; the uninstaller waits for the menu bar app to exit.
+
+## 1.0.0
+- First release: shares a USB printer connected to a Mac with iPhones and iPads, USB unplug alerts
+  (notification and "OFFLINE - check USB" name on phones), menu bar icon, health check, launchd installer.

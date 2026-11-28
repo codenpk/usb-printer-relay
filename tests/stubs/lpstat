@@ -1,0 +1,9 @@
+#!/bin/bash
+# only what the relay and installer ask for; device URI comes from $STUB_DEVICE_URI
+case "$1" in
+  -v) echo "device for ${2:-Q}: ${STUB_DEVICE_URI}" ;;
+  -p) [ -n "${STUB_PRINTING:-}" ] && echo "printer ${2:-Q} now printing ${2:-Q}-1." || echo "printer ${2:-Q} is idle." ;;
+  -l) echo "printer ${3:-Q} is idle." ;;
+  -o) ;;
+  -e) echo "Q" ;;
+esac

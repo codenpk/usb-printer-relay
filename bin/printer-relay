@@ -7,7 +7,9 @@
 #   - printer back           -> name restored, notification, waiting jobs print
 # Runs in the foreground until terminated.
 #
-# Env: PRINTER_RELAY_POLL_SECONDS (default 3), PRINTER_RELAY_OFFLINE_AFTER (default 2 polls),
+# Env: PRINTER_RELAY_DRY_RUN=1 (print the TXT record, name and connection state, then exit; for tests),
+#      PRINTER_RELAY_USB_BACKEND (path of the CUPS usb backend),
+#      PRINTER_RELAY_POLL_SECONDS (default 5), PRINTER_RELAY_OFFLINE_AFTER (default 2 polls),
 #      PRINTER_RELAY_TEST_STATE_FILE (testing: file containing "online" or "offline").
 set -u
 
@@ -19,6 +21,7 @@ if [ -z "$QUEUE" ]; then
   exit 1
 fi
 POLL="${PRINTER_RELAY_POLL_SECONDS:-5}"
+USB_BACKEND="${PRINTER_RELAY_USB_BACKEND:-/usr/libexec/cups/backend/usb}"
 OFFLINE_AFTER="${PRINTER_RELAY_OFFLINE_AFTER:-2}"
 HEARTBEAT_EVERY=3   # polls between status-file refreshes (menu bar icon)
 
@@ -127,7 +130,7 @@ probe() {
   fi
   refresh_uri
   case "$URI" in usb://*) ;; *) return 0 ;; esac
-  local found; found="$(/usr/libexec/cups/backend/usb 2>/dev/null)"
+  local found; found="$("$USB_BACKEND" 2>/dev/null)"
   case "$found" in *"direct $URI "*) return 0 ;; esac
   # Queue URI without a serial: match on the make/model part.
   case "$URI" in *\?*) ;; *) case "$found" in *"direct $URI?"*) return 0 ;; esac ;; esac
@@ -180,6 +183,14 @@ go_offline() {
   notify "USB printer not connected" \
     "$MODEL is not detected on USB. Check the cable and that it is powered on. Jobs from iPhones will wait and print when it is back."
 }
+
+# Dry run (used by the tests): show what would be advertised, then exit without advertising.
+if [ "${PRINTER_RELAY_DRY_RUN:-}" = 1 ]; then
+  printf 'txt: %s\n' "${TXT[@]}"
+  echo "name: $ONLINE_NAME"
+  if probe; then echo "probe: online"; else echo "probe: offline"; fi
+  exit 0
+fi
 
 # ---- main loop --------------------------------------------------------------
 mkdir -p "$APPDIR"

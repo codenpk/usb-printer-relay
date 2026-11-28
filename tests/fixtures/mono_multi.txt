@@ -1,0 +1,5 @@
+        printer-make-and-model (textWithoutLanguage) = Test Mono
+        document-format-supported (1setOf mimeMediaType) = application/octet-stream,application/pdf,image/jpeg,image/png,image/pwg-raster,image/urf,text/plain
+        color-supported (boolean) = false
+        pwg-raster-document-resolution-supported (resolution) = 300dpi,600dpi
+        sides-supported (keyword) = one-sided

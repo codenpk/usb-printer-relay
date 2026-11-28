@@ -1,0 +1,5 @@
+        printer-make-and-model (textWithoutLanguage) = Test No URF
+        document-format-supported (1setOf mimeMediaType) = application/pdf,image/jpeg
+        color-supported (boolean) = true
+        pwg-raster-document-resolution-supported (resolution) = 300dpi
+        sides-supported (keyword) = one-sided

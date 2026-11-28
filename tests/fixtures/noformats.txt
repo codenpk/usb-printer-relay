@@ -1,0 +1,5 @@
+        printer-make-and-model (textWithoutLanguage) = Test Nothing
+        document-format-supported (1setOf mimeMediaType) = application/octet-stream,text/plain
+        color-supported (boolean) = true
+        pwg-raster-document-resolution-supported (resolution) = 300dpi
+        sides-supported (keyword) = one-sided

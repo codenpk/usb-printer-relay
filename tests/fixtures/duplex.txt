@@ -1,0 +1,5 @@
+        printer-make-and-model (textWithoutLanguage) = Test Duplex
+        document-format-supported (1setOf mimeMediaType) = application/octet-stream,application/pdf,image/jpeg,image/png,image/pwg-raster,image/urf,text/plain
+        color-supported (boolean) = true
+        pwg-raster-document-resolution-supported (resolution) = 600dpi
+        sides-supported (keyword) = two-sided-long-edge
