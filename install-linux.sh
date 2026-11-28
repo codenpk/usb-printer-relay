@@ -48,7 +48,14 @@ case "$QURI" in
   dnssd://*|ipp://*|ipps://*)
     echo "Queue '$QUEUE' is a network printer, not a USB printer. If it supports AirPrint your phone already sees it."
     confirm "Continue anyway?" || { echo "Nothing installed."; exit 1; } ;;
-  ippusb://*|*usb://*|*:/usb/*)
+  ippusb://*)
+    echo "'$QUEUE' is an IPP-over-USB printer (ippusb://). On Linux this is normally handled by ipp-usb, which already"
+    echo "announces the printer to phones over Avahi, so you most likely do not need this relay for it."
+    echo "(Check: avahi-browse -rt _ipp._tcp. If the printer disappears right after plugging in, see the README:"
+    echo " the 'usblp' kernel driver and ipp-usb can fight over the port.)"
+    confirm "Install the relay anyway? Phones may then list the printer twice, and unplug alerts won't work." \
+      || { echo "Nothing installed."; exit 1; } ;;
+  *usb://*|*:/usb/*)
     echo "Note: '$QUEUE' uses the '${QURI%%:*}' connection. Sharing works, but unplug alerts only cover plain usb://." ;;
 esac
 

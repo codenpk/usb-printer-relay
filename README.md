@@ -193,6 +193,15 @@ systemd **user** service that announces the queue with Avahi. What differs from 
   The installer and doctor tell you if they see that. The relay then adds the offline rename and unplug alerts.
 - Unplug detection uses the CUPS `usb` backend; if your distribution makes it root-only, it reads the kernel's USB list.
 - Your firewall needs ports 631/tcp and 5353/udp open on the local network.
+- Printers that CUPS reaches as `ippusb://` are usually served by `ipp-usb`, which announces them to phones on its
+  own. The installer says so and asks before installing a relay for them.
+
+**The printer shows up for a moment, then vanishes (`usblp` in the log).** The kernel's `usblp` driver and
+`ipp-usb` are fighting over the USB port. Install `ipp-usb` (`sudo apt install ipp-usb`), blacklist `usblp`
+(`echo 'blacklist usblp' | sudo tee /etc/modprobe.d/blacklist-usblp.conf`), then unplug and replug the printer.
+It then appears through CUPS and Avahi as an IPP printer. Do this on the host first, not inside a container:
+USB passthrough in Docker is one more thing to break. Trade-off: generic IPP can give duller colours than the
+printer's own driver. (Reported by a user on r/selfhosted; not tested here.)
 
 Windows is not supported: it has no CUPS, so it would need its own print server. That is a separate project.
 

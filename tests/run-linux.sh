@@ -50,4 +50,8 @@ out="$("$ROOT/uninstall.sh" 2>&1 || true)"; has "Usage" "$out" && ok "uninstall.
 out="$("$ROOT/usb-printer-relay" always-on 2>&1 || true)"; has "enable-linger" "$out" && ok "always-on explains linger on Linux" || bad "always-on message" "$out"
 out="$("$ROOT/bin/printer-relay" --menubar show 2>&1)"; has "no menu bar app on Linux" "$out" && ok "--menubar is explained on Linux" || bad "--menubar" "$out"
 
+echo "ipp-usb printers"
+out="$(STUB_DEVICE_URI='ippusb://HP/ipp/print?uuid=1' "$ROOT/install-linux.sh" --test --queue Q </dev/null 2>&1 || true)"
+has "ipp-usb" "$out" && has "Nothing installed" "$out" && ok "ippusb:// queue: explains ipp-usb and installs nothing by default" || bad "ippusb:// installer message" "$out"
+
 echo; echo "$PASS passed, $FAIL failed"; [ "$FAIL" -eq 0 ]
