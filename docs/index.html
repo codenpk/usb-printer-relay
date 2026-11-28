@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USB Printer Relay for Mac</title>
+<meta name="description" content="Print from your iPhone or iPad to the USB printer plugged into your Mac. Free, open source, and it tells you when the USB cable is pulled.">
+<meta property="og:title" content="USB Printer Relay for Mac">
+<meta property="og:description" content="Print from your iPhone or iPad to the USB printer plugged into your Mac. Free and open source.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%96%A8%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #fbfbfa; --surface: #ffffff; --text: #1c1d1f; --muted: #5b5f66;
+    --line: #e4e5e7; --accent: #0b66d6; --accent-ink: #ffffff; --ok: #1a7f4b; --warn: #b4540a;
+    --code-bg: #f1f2f4; --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121315; --surface: #1a1c1f; --text: #ececee; --muted: #a0a4ab;
+      --line: #2b2e33; --accent: #5aa2ff; --accent-ink: #0a0f18; --ok: #4cc38a; --warn: #f0a050;
+      --code-bg: #23262b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+  header.top { padding: 18px 0; border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .brand { font-weight: 650; letter-spacing: -0.01em; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 18px; font-size: 15px; }
+  nav a:hover { color: var(--text); }
+  .hero { padding: 56px 0 36px; }
+  h1 { font-size: clamp(32px, 6vw, 48px); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 16px; }
+  .lead { font-size: clamp(18px, 2.6vw, 21px); color: var(--muted); max-width: 640px; margin: 0 0 28px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 12px 20px; border-radius: 10px; font-weight: 600; text-decoration: none;
+    border: 1px solid var(--line); color: var(--text); background: var(--surface);
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 14px; }
+  section { padding: 36px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 26px; letter-spacing: -0.01em; margin: 0 0 16px; }
+  h3 { font-size: 18px; margin: 0 0 6px; }
+  p { margin: 0 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 16px; }
+  .diagram { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 8px 0 8px; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .diagram text { fill: var(--text); font: 600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .diagram .sub { fill: var(--muted); font-weight: 400; font-size: 12px; }
+  .diagram .box { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+  .diagram .arrow { stroke: var(--accent); stroke-width: 2; fill: none; }
+  .diagram .head { fill: var(--accent); }
+  .diagram .usb { stroke: var(--ok); stroke-width: 2.4; stroke-dasharray: 2 5; stroke-linecap: round; fill: none; }
+  ol.steps { padding-left: 22px; } ol.steps li { margin-bottom: 8px; }
+  pre, code { font: 14.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; margin: 0 0 14px; }
+  :not(pre) > code { background: var(--code-bg); padding: 2px 6px; border-radius: 6px; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.ok { color: var(--ok); border-color: currentColor; }
+  .tag.warn { color: var(--warn); border-color: currentColor; }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 14px; }
+  details { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { margin: 10px 0 0; color: var(--muted); }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 14px; }
+  footer a, section a { color: var(--accent); }
+  @media (max-width: 520px) { body { font-size: 16px; } .hero { padding-top: 36px; } nav a { margin-left: 12px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <span class="brand">🖨️ USB Printer Relay for Mac</span>
+    <nav aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#install">Install</a>
+      <a href="#printers">Printers</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/codenpk/usb-printer-relay">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="hero">
+      <h1>Print from your iPhone to the USB printer plugged into your Mac.</h1>
+      <p class="lead">Got a printer with no Wi-Fi, only a USB cable? Your Mac can share it with every iPhone and iPad on your network. And if the USB cable gets pulled, you find out right away instead of wondering where your print went.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/codenpk/usb-printer-relay/releases/latest">Download for Mac</a>
+        <a class="btn" href="#install">Install with Homebrew</a>
+      </div>
+      <p class="note">Free and open source (MIT). Needs macOS and a USB printer your Mac can already print to.</p>
+    </div>
+
+    <section id="how">
+      <h2>How it works</h2>
+      <p>The Mac already knows how to talk to your USB printer. USB Printer Relay announces that printer to your iPhone and iPad, so it shows up in the normal Print dialog. Your Mac does the printing.</p>
+      <div class="diagram" role="img" aria-label="Diagram: iPhone sends the job over Wi-Fi to the Mac, which prints to the USB printer over the USB cable.">
+        <svg viewBox="0 0 760 150" aria-hidden="true">
+          <rect class="box" x="10" y="35" width="170" height="80" rx="12"/>
+          <text x="95" y="72" text-anchor="middle">iPhone / iPad</text>
+          <text class="sub" x="95" y="94" text-anchor="middle">Share → Print</text>
+          <rect class="box" x="295" y="35" width="170" height="80" rx="12"/>
+          <text x="380" y="72" text-anchor="middle">Your Mac</text>
+          <text class="sub" x="380" y="94" text-anchor="middle">USB Printer Relay</text>
+          <rect class="box" x="580" y="35" width="170" height="80" rx="12"/>
+          <text x="665" y="72" text-anchor="middle">USB printer</text>
+          <text class="sub" x="665" y="94" text-anchor="middle">no Wi-Fi needed</text>
+          <path class="arrow" d="M182 75 H285"/><path class="head" d="M295 75 l-12 -6 v12 z"/>
+          <text class="sub" x="238" y="62" text-anchor="middle">Wi-Fi</text>
+          <path class="usb" d="M467 75 H570"/>
+          <text class="sub" x="523" y="62" text-anchor="middle">USB cable</text>
+        </svg>
+      </div>
+    </section>
+
+    <section id="why">
+      <h2>Made for USB printers</h2>
+      <div class="grid">
+        <div class="card"><h3>Unplug alerts</h3><p>If the USB cable is pulled or the printer is switched off, you get a Mac notification, and the printer shows as “OFFLINE - check USB” on your phone.</p></div>
+        <div class="card"><h3>Menu bar status</h3><p>A small printer icon shows whether your USB printer is ready, with waiting jobs and a quit option. Hide it any time.</p></div>
+        <div class="card"><h3>Plain-English health check</h3><p>One command checks the USB connection, sharing, permissions and the network, and tells you how to fix what’s wrong.</p></div>
+        <div class="card"><h3>Nothing extra to install</h3><p>No Python, no drivers, no background services you can’t see. It uses tools that come with macOS.</p></div>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>Install</h2>
+      <h3>Option 1: download</h3>
+      <ol class="steps">
+        <li>Download and unzip the <a href="https://github.com/codenpk/usb-printer-relay/releases/latest">latest release</a>.</li>
+        <li>Open Terminal in that folder, and run <code>./install.sh --test</code> to try it first (nothing is installed), then <code>./install.sh</code> to keep it.</li>
+        <li>On your iPhone: Share → Print → Select Printer.</li>
+      </ol>
+      <h3>Option 2: Homebrew</h3>
+<pre>brew tap codenpk/usb-printer-relay https://github.com/codenpk/usb-printer-relay
+brew trust codenpk/usb-printer-relay
+brew install usb-printer-relay
+usb-printer-relay test      # try it first
+usb-printer-relay install   # install and start at login</pre>
+      <p class="note">Before you start: add your USB printer in System Settings → Printers &amp; Scanners, and turn on Printer Sharing. Keep the Mac awake and logged in.</p>
+    </section>
+
+    <section id="printers">
+      <h2>Which USB printers work?</h2>
+      <p>Any USB printer your Mac can already print to, from any brand. The relay doesn’t look at the brand; it uses the printer queue macOS already created. If it prints from the Mac, it can print from the phone.</p>
+      <table>
+        <thead><tr><th>Printer</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>HP Ink Tank 310 (USB)</td><td><span class="tag ok">Tested</span></td></tr>
+          <tr><td>Other USB printers</td><td><span class="tag warn">Not tested yet</span> Should work if macOS can print to it.</td></tr>
+          <tr><td>Printers macOS can’t print to over USB (some very old “Windows-only” models)</td><td><span class="tag">Won’t work</span></td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:14px">Tried another printer? <a href="https://github.com/codenpk/usb-printer-relay/issues/new?template=tested-printer.yml">Tell us whether it worked</a>. That’s how this list grows.</p>
+    </section>
+
+    <section id="faq">
+      <h2>Questions</h2>
+      <details><summary>Does the Mac have to stay on?</summary><p>Yes. The Mac does the printing, so it must be awake and logged in. The relay runs for your user and stops when you log out.</p></details>
+      <details><summary>Is it free?</summary><p>Yes. It’s open source under the MIT license. You can read the code, change it and share it.</p></details>
+      <details><summary>What happens if I unplug the printer?</summary><p>You get a notification on the Mac, the menu bar icon turns into a warning, and the printer shows as “OFFLINE - check USB” on phones. Jobs sent in the meantime wait and print when the printer is back.</p></details>
+      <details><summary>Does it change my Mac’s security settings?</summary><p>It doesn’t change global print settings. If your printer is shared only with specific users, the installer asks before allowing anyone on your local network to print to it, because iPhones print anonymously.</p></details>
+      <details><summary>How is this different from other tools?</summary><p>Tools like <a href="https://github.com/sapireli/AirPrint_Bridge">AirPrint Bridge</a>, <a href="https://apps.apple.com/us/app/air-printer-printer-server/id929399895">Air Printer</a> and Printopia can also share a Mac’s printer with iPhones. This one is built around USB printers: alerts when the cable is pulled, a menu bar status icon and a health check.</p></details>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><a href="https://github.com/codenpk/usb-printer-relay">Source on GitHub</a> · <a href="https://github.com/codenpk/usb-printer-relay/releases">Releases</a> · <a href="https://github.com/codenpk/usb-printer-relay/issues">Report an issue</a> · MIT license</p>
+    <p>“AirPrint” is a trademark of Apple Inc. USB Printer Relay for Mac is independent and not affiliated with or endorsed by Apple. It makes a printer shared from your Mac discoverable by AirPrint-capable devices.</p>
+  </div>
+</footer>
+</body>
+</html>
