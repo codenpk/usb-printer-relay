@@ -53,6 +53,9 @@ printer in the foreground until you press Ctrl-C, so you can check printing from
 The installer lists your printer queues and asks which one to share. You can also pass
 options: `./install.sh --queue MY_QUEUE --name "Office Printer" --yes`
 
+Several USB printers? `./install.sh --all` sets up every shared USB printer. `./doctor.sh` with no
+queue name checks all installed relays.
+
 If the queue isn't shared yet, the installer asks before changing it. It never changes
 global CUPS settings. Nothing needs `cupsctl --remote-any`, because macOS already allows
 printing from your local subnet.

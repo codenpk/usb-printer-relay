@@ -156,7 +156,7 @@ end setIcon:tip:title:
 
 on runDoctor:sender
 	set cmdFile to supportDir & "health-check.command"
-	set body to "#!/bin/bash" & linefeed & "clear" & linefeed & quoted form of doctorPath & " " & quoted form of firstQueue & linefeed & "echo" & linefeed & "read -n 1 -s -r -p 'Press any key to close.'" & linefeed
+	set body to "#!/bin/bash" & linefeed & "clear" & linefeed & quoted form of doctorPath & linefeed & "echo" & linefeed & "read -n 1 -s -r -p 'Press any key to close.'" & linefeed
 	do shell script "printf '%s' " & quoted form of body & " > " & quoted form of cmdFile & " && chmod +x " & quoted form of cmdFile & " && open " & quoted form of cmdFile
 end runDoctor:
 

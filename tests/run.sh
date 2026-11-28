@@ -68,6 +68,21 @@ w A online; touch -t 200001010000 "$D/status-A.txt"
 w A online; w B offline; [ "$(st)" = "overall|offline" ] && ok "one online + one offline -> offline" || bad "mixed -> offline" "$(st)"
 rm -rf "$H"
 
+echo "--all (which queues get a relay)"
+all() { # fixture queues -> what install.sh --all would set up
+  STUB_FIXTURE="$1" STUB_QUEUES="$2" PRINTER_RELAY_LIST_ONLY=1 "$ROOT/install.sh" --all 2>&1
+}
+Q1="A|usb://T/One?serial=1|true"; Q2="B|usb://T/Two?serial=2|true"
+Q_UNSHARED="C|usb://T/Three?serial=3|false"; Q_NET="D|ipp://p.local/ipp|true"
+out="$(all color300 "$Q1")";                         [ "$out" = "A|" ] && ok "one shared USB queue -> set up" || bad "one shared USB queue" "$out"
+out="$(all color300 "$Q1"$'\n'"$Q_UNSHARED")";       [ "$out" = "A|" ] && ok "unshared USB queue is left out" || bad "unshared USB queue is left out" "$out"
+out="$(all color300 "$Q1"$'\n'"$Q_NET")";            [ "$out" = "A|" ] && ok "network queue is left out" || bad "network queue is left out" "$out"
+out="$(all color300 "$Q1"$'\n'"$Q2")"
+has "A|Test Color 300 (Relay: A)" "$out" && has "B|Test Color 300 (Relay: B)" "$out" && ok "same-model printers get distinct names" || bad "same-model printers get distinct names" "$out"
+out="$(all color300 "$Q_UNSHARED"$'\n'"$Q_NET" 2>&1)"
+has "No shared USB printers found" "$out" && ok "nothing eligible -> clear message" || bad "nothing eligible -> clear message" "$out"
+all color300 "$Q_NET" >/dev/null 2>&1; [ $? -ne 0 ] && ok "nothing eligible -> non-zero exit" || bad "nothing eligible -> non-zero exit"
+
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

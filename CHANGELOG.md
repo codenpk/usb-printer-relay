@@ -3,6 +3,8 @@
 All notable changes. Versions follow the release tags.
 
 ## Unreleased
+- `./install.sh --all` sets up every shared USB printer; same-model printers get distinct names.
+- `doctor.sh` without a queue name checks every installed queue (the menu bar "Check Printer Health…" uses this).
 - Health check reports "Wake for network access" and whether a Bonjour sleep proxy exists (information only).
 - Installer and health check warn when the chosen queue is a network printer (likely already AirPrint-capable).
 - Tests that need no printer (`tests/run.sh`) and CI (shellcheck, syntax, app compile, tests).

@@ -2,7 +2,18 @@
 # printer-doctor QUEUE - plain-English health check for an USB Printer Relay.
 set -u
 QUEUE="${1:-}"
-if [ -z "$QUEUE" ]; then echo "Usage: printer-doctor QUEUE"; echo "Queues:"; lpstat -e; exit 1; fi
+if [ -z "$QUEUE" ]; then
+  # No queue given: check every queue that has a relay installed.
+  rc=0; found=0
+  for plist in "$HOME"/Library/LaunchAgents/com.printerrelay.*.plist; do
+    [ -f "$plist" ] || continue
+    q="$(plutil -extract ProgramArguments.1 raw -o - "$plist" 2>/dev/null)" || continue
+    found=1; echo
+    "$0" "$q" || rc=1
+  done
+  if [ "$found" = 0 ]; then echo "Usage: printer-doctor QUEUE"; echo "No relay is installed yet. Queues:"; lpstat -e; exit 1; fi
+  exit "$rc"
+fi
 
 BAD=0
 ok()   { echo "  [ OK ] $1"; }

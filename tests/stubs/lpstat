@@ -1,9 +1,14 @@
 #!/bin/bash
-# only what the relay and installer ask for; device URI comes from $STUB_DEVICE_URI
+# Stand-in for CUPS lpstat. Several queues: STUB_QUEUES="name|uri|shared" per line.
+# Otherwise one queue whose device is $STUB_DEVICE_URI.
+uri_of() {
+  if [ -n "${STUB_QUEUES:-}" ]; then printf '%s\n' "$STUB_QUEUES" | awk -F'|' -v q="$1" '$1==q{print $2}'
+  else echo "${STUB_DEVICE_URI:-}"; fi
+}
 case "$1" in
-  -v) echo "device for ${2:-Q}: ${STUB_DEVICE_URI}" ;;
+  -v) echo "device for ${2:-Q}: $(uri_of "${2:-Q}")" ;;
   -p) [ -n "${STUB_PRINTING:-}" ] && echo "printer ${2:-Q} now printing ${2:-Q}-1." || echo "printer ${2:-Q} is idle." ;;
   -l) echo "printer ${3:-Q} is idle." ;;
   -o) ;;
-  -e) echo "Q" ;;
+  -e) if [ -n "${STUB_QUEUES:-}" ]; then printf '%s\n' "$STUB_QUEUES" | cut -d'|' -f1; else echo "Q"; fi ;;
 esac

@@ -1,18 +1,20 @@
 #!/bin/bash
 # Installs an USB Printer Relay LaunchAgent for one shared CUPS queue.
-# Usage: ./install.sh [--queue QUEUE] [--name "Display name"] [--yes] [--test]
+# Usage: ./install.sh [--queue QUEUE] [--name "Display name"] [--yes] [--test] [--all]
+#   --all   set up every shared USB printer queue (one relay per queue)
 #   --test  advertise the printer in the foreground (Ctrl-C to stop) without installing,
 #           so you can try printing from your iPhone first.
 set -eu
 
-QUEUE=""; NAME=""; YES=0; TEST=0
+QUEUE=""; NAME=""; YES=0; TEST=0; ALL=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --queue) QUEUE="$2"; shift 2 ;;
     --name)  NAME="$2";  shift 2 ;;
     --yes|-y) YES=1; shift ;;
     --test)  TEST=1; shift ;;
-    -h|--help) sed -n '2,5p' "$0"; exit 0 ;;
+    --all)   ALL=1; shift ;;
+    -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
@@ -25,6 +27,48 @@ done
 SRC="$(cd "$(dirname "$0")" && pwd)"
 confirm() { [ "$YES" = 1 ] && return 0; read -r -p "$1 [y/N] " a; [ "$a" = y ] || [ "$a" = Y ]; }
 is_shared() { lpoptions -p "$1" 2>/dev/null | grep -q 'printer-is-shared=true'; }
+
+# --all: every shared USB queue gets its own relay.
+if [ "$ALL" = 1 ]; then
+  [ -z "$QUEUE" ] && [ -z "$NAME" ] || { echo "--all can't be combined with --queue or --name." >&2; exit 1; }
+  LIST=""
+  while IFS= read -r q; do
+    [ -n "$q" ] || continue
+    is_shared "$q" || continue
+    u="$(lpstat -v "$q" 2>/dev/null | sed -n 's/^device for [^:]*: //p' | head -1)"
+    case "$u" in usb://*) ;; *) continue ;; esac
+    m="$(ipptool -tv "ipp://localhost/printers/$q" get-printer-attributes.test 2>/dev/null \
+      | sed -n 's/^ *printer-make-and-model ([^)]*) = //p' | head -1)"
+    LIST="$LIST$q|${m:-$q}"$'\n'
+  done < <(lpstat -e 2>/dev/null)
+  if [ -z "$LIST" ]; then
+    echo "No shared USB printers found. Add your USB printer in System Settings > Printers & Scanners and share it." >&2
+    exit 1
+  fi
+  PLAN=""
+  while IFS='|' read -r q m; do
+    [ -n "$q" ] || continue
+    # Two printers of the same model would advertise the same name; add the queue name to tell them apart.
+    if [ "$(printf '%s' "$LIST" | awk -F'|' -v m="$m" '$2==m' | wc -l | tr -d ' ')" -gt 1 ]; then
+      PLAN="$PLAN$q|$m (Relay: $q)"$'\n'
+    else
+      PLAN="$PLAN$q|"$'\n'
+    fi
+  done <<EOF_LIST
+$LIST
+EOF_LIST
+  if [ "${PRINTER_RELAY_LIST_ONLY:-}" = 1 ]; then printf '%s' "$PLAN"; exit 0; fi
+  echo "Setting up every shared USB printer:"; printf '%s' "$PLAN" | cut -d'|' -f1 | sed 's/^/  - /'
+  while IFS='|' read -r q n; do
+    [ -n "$q" ] || continue
+    echo; echo "=== $q"
+    set -- --queue "$q"; [ -n "$n" ] && set -- "$@" --name "$n"; [ "$YES" = 1 ] && set -- "$@" --yes
+    "$SRC/install.sh" "$@" || echo "!! $q failed; continuing with the next one." >&2
+  done <<EOF_PLAN
+$PLAN
+EOF_PLAN
+  exit 0
+fi
 
 # 1. Pick a queue (shared ones are offered first).
 if [ -z "$QUEUE" ]; then
