@@ -13,9 +13,12 @@ property supportDir : ""
 property firstQueue : ""
 property doctorPath : ""
 property lastKey : ""
+property launchedAt : missing value
 
 on run
 	set supportDir to (POSIX path of (path to home folder)) & "Library/Application Support/PrinterRelay/"
+	set launchedAt to current application's NSDate's |date|()
+	my startRelays()
 	set theApp to current application's NSApplication's sharedApplication()
 	theApp's setActivationPolicy:(current application's NSApplicationActivationPolicyAccessory)
 	
@@ -30,6 +33,9 @@ on run
 	theItem's setTarget:me
 	theMenu's addItem:(current application's NSMenuItem's separatorItem())
 	set theItem to theMenu's addItemWithTitle:"Hide Menu Bar Icon" action:"hideIcon:" keyEquivalent:""
+	theItem's setTarget:me
+	theMenu's addItem:(current application's NSMenuItem's separatorItem())
+	set theItem to theMenu's addItemWithTitle:"Quit USB Printer Relay…" action:"quitAll:" keyEquivalent:""
 	theItem's setTarget:me
 	statusItem's setMenu:theMenu
 	my setIcon:"printer" tip:"USB Printer Relay" title:""
@@ -86,8 +92,9 @@ on tick()
 	set AppleScript's text item delimiters to ""
 	
 	if overall is "none" then
-		-- relay stopped or uninstalled: remove the icon by quitting
-		quit
+		-- No relay is running. Allow a short grace period right after launch (the relay is
+		-- starting); after that the icon has nothing to show, so remove it by quitting.
+		if (-(launchedAt's timeIntervalSinceNow()) as real) > 25 then quit
 		return
 	end if
 	
@@ -154,6 +161,28 @@ on hideIcon:sender
 end hideIcon:
 
 on reopen
+	my startRelays()
 	current application's NSUserDefaults's standardUserDefaults()'s setBool:false forKey:"hidden"
 	statusItem's setVisible:true
 end reopen
+
+-- Start any installed relay service that is not loaded (e.g. after "Quit").
+on startRelays()
+	try
+		do shell script "for p in \"$HOME\"/Library/LaunchAgents/com.printerrelay.*.plist; do [ -f \"$p\" ] || continue; l=$(basename \"$p\" .plist); launchctl print gui/$(id -u)/$l >/dev/null 2>&1 || launchctl bootstrap gui/$(id -u) \"$p\"; done"
+	end try
+end startRelays
+
+-- "Quit" stops the relay services and the icon: the printer stops being shared until the app is opened again.
+on quitAll:sender
+	current application's NSApplication's sharedApplication()'s activateIgnoringOtherApps:true
+	try
+		display dialog "Quit USB Printer Relay?" & return & return & "Your USB printer will stop appearing on iPhones and iPads until you open USB Printer Relay again (or log in again)." with title "USB Printer Relay" buttons {"Cancel", "Quit"} default button "Quit" cancel button "Cancel" with icon note
+	on error
+		return
+	end try
+	try
+		do shell script "for p in \"$HOME\"/Library/LaunchAgents/com.printerrelay.*.plist; do launchctl bootout gui/$(id -u)/$(basename \"$p\" .plist) 2>/dev/null; done"
+	end try
+	quit
+end quitAll:

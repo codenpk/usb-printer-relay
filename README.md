@@ -62,6 +62,8 @@ status and waiting jobs, plus:
 - **Check Printer Health…** runs the doctor in Terminal.
 - **Open Log** opens the relay log in Console.
 - **Hide Menu Bar Icon** hides the icon. The relay keeps running and notifications still arrive.
+- **Quit USB Printer Relay…** stops everything: the relay and the icon. Your USB printer stops
+  appearing on phones. Open **USB Printer Relay** again to start sharing, or log in again.
 
 To show the icon again, open **USB Printer Relay** (Spotlight or
 `~/Library/Application Support/PrinterRelay/`), or run

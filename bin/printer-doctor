@@ -92,7 +92,7 @@ LABEL="com.printerrelay.$(printf '%s' "$QUEUE" | tr '[:upper:]' '[:lower:]' | tr
 if launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | grep -q 'state = running'; then
   ok "Relay service is running."
 else
-  fail "The relay service is not running." "Run ./install.sh again, or: launchctl kickstart -k gui/$(id -u)/$LABEL"
+  fail "The relay service is not running." "Open the USB Printer Relay app (it restarts the service), or run ./install.sh again, or: launchctl kickstart -k gui/$(id -u)/$LABEL"
 fi
 # What does the relay say it is advertising, and do phones actually see that name?
 SF="$HOME/Library/Application Support/PrinterRelay/status-$QUEUE.txt"
