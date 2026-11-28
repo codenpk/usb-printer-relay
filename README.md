@@ -112,9 +112,11 @@ checked by people running them, not by CI. Please report problems.
 ## When the Mac sleeps
 The Mac does the printing, so the safest setup is to keep it awake while you need to print. A
 sleeping Mac may stay reachable if "Wake for network access" is on and your network has a
-Bonjour sleep proxy (an Apple TV or HomePod, for example). **This has not been tested with this
-project.** `./doctor.sh QUEUE` shows both settings. If you try it (sleep the Mac, then print from
-your phone), please [tell us what happened](https://github.com/codenpk/usb-printer-relay/issues).
+Bonjour sleep proxy (an Apple TV or HomePod, for example). **Tested once:** with the Mac asleep,
+printing from a phone worked. That was one setup only, so your result may differ.
+`./doctor.sh QUEUE` shows both settings. If you try it, please
+[tell us what happened](https://github.com/codenpk/usb-printer-relay/issues), including whether
+"Wake for network access" was on and whether you have a sleep proxy.
 
 ## Menu bar icon
 While the relay runs, a printer icon shows in the menu bar. It turns into a warning triangle
