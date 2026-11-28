@@ -124,6 +124,10 @@ follows IP and Wi-Fi changes. launchd restarts the relay if it exits.
   `client-error-not-authorized`. The queue is restricted to specific users. Run
   `sudo lpadmin -p MY_QUEUE -u allow:all`, or set Printer Sharing > (i) > Users to Everyone.
   The installer offers to do this.
+- **No notifications:** macOS may have notifications turned off for the app, and it doesn't
+  always ask. Click the menu bar icon > **Send Test Notification**, or open
+  System Settings > Notifications > **USB Printer Relay** and turn on Allow Notifications.
+  Also check that no Focus mode is on.
 - **A duplicate or old entry appears:** Bonjour caches entries for a while. It clears after a
   few minutes.
 

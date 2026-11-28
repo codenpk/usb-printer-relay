@@ -44,6 +44,7 @@ on run
 	statusItem's setMenu:theMenu
 	my setIcon:"printer" tip:"USB Printer Relay" title:""
 	my tick()
+	my firstRunGuide()
 end run
 
 on idle
@@ -218,3 +219,24 @@ on openNotificationSettings:sender
 		do shell script "open 'x-apple.systempreferences:com.apple.Notifications-Settings.extension'"
 	end try
 end openNotificationSettings:
+
+-- macOS does not ask for notification permission on its own for this kind of app, so on the
+-- very first launch send a test notification and say where to switch alerts on if it did not show.
+on firstRunGuide()
+	set defs to current application's NSUserDefaults's standardUserDefaults()
+	if (defs's boolForKey:"notifyGuided") as boolean then return
+	defs's setBool:true forKey:"notifyGuided"
+	try
+		display notification "If you can read this, alerts about your USB printer will show up like this." with title "USB Printer Relay"
+	end try
+	current application's NSApplication's sharedApplication()'s activateIgnoringOtherApps:true
+	try
+		set answer to button returned of (display dialog "USB Printer Relay can alert you when your USB printer is unplugged or switched off." & return & return & "Did a notification just appear? If not, macOS may have notifications turned off for this app." with title "USB Printer Relay" buttons {"I saw it", "Open Notification Settings"} default button "I saw it" giving up after 90 with icon note)
+		my logLine("first-run guide: " & answer)
+		if answer is "Open Notification Settings" then
+			do shell script "open 'x-apple.systempreferences:com.apple.Notifications-Settings.extension'"
+		end if
+	on error
+		my logLine("first-run guide: dismissed")
+	end try
+end firstRunGuide
