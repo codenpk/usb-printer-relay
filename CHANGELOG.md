@@ -4,6 +4,13 @@ All notable changes. Versions follow the release tags.
 
 ## Unreleased
 - README: sleep behaviour tested once (printing from a phone worked while the Mac was asleep); asks for reports on the setup.
+- **Linux support (experimental, untested on real hardware).** `./install.sh` on Linux installs a systemd user
+  service that announces the shared CUPS queue through Avahi (`avahi-publish`), with the same offline rename,
+  desktop notifications (`notify-send`) and health check (`bin/printer-doctor-linux`). Unplug detection uses the
+  CUPS usb backend, or the kernel's USB list when that backend is root-only. Not on Linux yet: `--all`,
+  a menu bar icon, an always-on system service (use `loginctl enable-linger`). Windows is not supported.
+- Linux: `ippusb://` queues are normally announced by `ipp-usb` already; the installer says so and asks before
+  adding a relay. README troubleshooting for the `usblp` / `ipp-usb` conflict.
 
 ## 1.3.0
 - `PRINTERS.md` (tested printers) and a "connection type" question in the tested-printer form.

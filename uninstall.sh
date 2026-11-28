@@ -1,6 +1,7 @@
 #!/bin/bash
 # Removes the USB Printer Relay LaunchAgent. Usage: ./uninstall.sh --queue QUEUE | --all
 set -u
+[ "${PRINTER_RELAY_OS:-$(uname -s)}" = Linux ] && exec "$(cd "$(dirname "$0")" && pwd)/uninstall-linux.sh" "$@"
 APPDIR="$HOME/Library/Application Support/PrinterRelay"
 DOMAIN="gui/$(id -u)"
 

@@ -6,6 +6,12 @@
 #           so you can try printing from your iPhone first.
 set -eu
 
+case "${PRINTER_RELAY_OS:-$(uname -s)}" in
+  Linux) exec "$(cd "$(dirname "$0")" && pwd)/install-linux.sh" "$@" ;;
+  Darwin) ;;
+  *) echo "Supported systems: macOS and Linux (Windows is not supported yet)." >&2; exit 1 ;;
+esac
+
 QUEUE=""; NAME=""; YES=0; TEST=0; ALL=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -19,7 +25,6 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-[ "$(uname)" = "Darwin" ] || { echo "macOS only." >&2; exit 1; }
 for t in lpstat lpoptions ipptool dns-sd launchctl; do
   command -v "$t" >/dev/null || { echo "Missing required tool: $t" >&2; exit 1; }
 done

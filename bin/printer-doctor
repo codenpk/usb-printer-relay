@@ -1,6 +1,7 @@
 #!/bin/bash
 # printer-doctor QUEUE - plain-English health check for an USB Printer Relay.
 set -u
+if [ "${PRINTER_RELAY_OS:-$(uname -s)}" = Linux ]; then exec "$(dirname "$0")/printer-doctor-linux" "$@"; fi
 QUEUE="${1:-}"
 if [ -z "$QUEUE" ]; then
   # No queue given: check every queue that has a relay installed.
