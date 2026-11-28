@@ -1,0 +1,125 @@
+#!/bin/bash
+# printer-doctor QUEUE - plain-English health check for an USB Printer Relay.
+set -u
+QUEUE="${1:-}"
+if [ -z "$QUEUE" ]; then echo "Usage: printer-doctor QUEUE"; echo "Queues:"; lpstat -e; exit 1; fi
+
+BAD=0
+ok()   { echo "  [ OK ] $1"; }
+warn() { echo "  [WARN] $1"; [ -n "${2:-}" ] && echo "         -> $2"; }
+fail() { echo "  [FAIL] $1"; [ -n "${2:-}" ] && echo "         -> $2"; BAD=$((BAD+1)); }
+
+echo "USB Printer Relay check for '$QUEUE'"
+if ! lpstat -p "$QUEUE" >/dev/null 2>&1; then
+  fail "No printer queue named '$QUEUE'." "Add the printer in System Settings > Printers & Scanners. Queues: $(lpstat -e | tr '\n' ' ')"
+  exit 1
+fi
+ok "Queue exists."
+
+# 1. Is the printer physically connected?
+URI="$(lpstat -v "$QUEUE" 2>/dev/null | sed -n 's/^device for [^:]*: //p' | head -1)"
+USB_STATE="n/a"
+case "$URI" in
+  usb://*)
+    FOUND="$(/usr/libexec/cups/backend/usb 2>/dev/null | awk '{print $2}')"
+    if printf '%s\n' "$FOUND" | grep -qxF "$URI"; then
+      USB_STATE=ok
+      ok "Printer is connected over USB."
+    else
+      USB_STATE=missing
+      # Is the same printer connected, but under a different queue?
+      OTHER=""
+      for q in $(lpstat -e 2>/dev/null); do
+        [ "$q" = "$QUEUE" ] && continue
+        u="$(lpstat -v "$q" 2>/dev/null | sed -n 's/^device for [^:]*: //p' | head -1)"
+        case "$u" in usb://*) printf '%s\n' "$FOUND" | grep -qxF "$u" && OTHER="${OTHER:+$OTHER, }$q" ;; esac
+      done
+      if [ -n "$OTHER" ]; then
+        fail "This queue's printer is not connected, but the Mac sees a USB printer under another queue: $OTHER." \
+          "You probably have a duplicate queue. Install the relay for the working one (./install.sh --queue ${OTHER%%,*}), then remove this one (./uninstall.sh --queue $QUEUE) and delete the unused queue in System Settings > Printers & Scanners."
+      elif [ -n "$FOUND" ]; then
+        fail "The Mac sees a USB printer, but not the one this queue uses." \
+          "This queue points at an old connection ($URI). In System Settings > Printers & Scanners, remove the printer and add it again, then re-run ./install.sh."
+      else
+        fail "The Mac cannot see the printer on USB." \
+          "Turn the printer on, reseat the USB cable at both ends, and try another port or a different cable (avoid unpowered hubs)."
+      fi
+    fi ;;
+  "") warn "Could not read the queue's device." ;;
+  *)  ok "Queue uses a network/other connection ($URI); USB check skipped." ;;
+esac
+
+# 2. Queue state
+STATE="$(lpstat -l -p "$QUEUE" 2>/dev/null)"
+if printf '%s' "$STATE" | grep -qiE 'disabled|stopped'; then
+  fail "The queue is paused/stopped, so nothing will print." "Run: cupsenable $QUEUE (admin may be needed)"
+else
+  ok "Queue is enabled."
+fi
+if printf '%s' "$STATE" | grep -q 'offline-report'; then
+  warn "CUPS reports the printer as offline." "Jobs wait and print by themselves once the printer is reachable again."
+fi
+
+# 3. Jobs
+N="$(lpstat -o "$QUEUE" 2>/dev/null | grep -c . || true)"
+if [ "${N:-0}" -gt 0 ]; then
+  warn "$N job(s) waiting in the queue." "They print automatically when the printer is back. To discard them: cancel -a $QUEUE"
+else
+  ok "No jobs waiting."
+fi
+
+# 4. Sharing and access
+if lpoptions -p "$QUEUE" 2>/dev/null | grep -q 'printer-is-shared=true'; then
+  ok "Queue is shared."
+else
+  fail "Queue is not shared, so phones cannot print." "System Settings > General > Sharing > Printer Sharing, enable this printer. Or: sudo lpadmin -p $QUEUE -o printer-is-shared=true"
+fi
+ALLOWED="$(ipptool -tv "ipp://localhost/printers/$QUEUE" get-printer-attributes.test 2>/dev/null \
+  | sed -n 's/^ *requesting-user-name-allowed ([^)]*) = //p' | head -1)"
+if [ -n "$ALLOWED" ] && [ "$ALLOWED" != "all" ]; then
+  fail "The queue only accepts specific users, but iPhones print anonymously." "Run: sudo lpadmin -p $QUEUE -u allow:all"
+else
+  ok "Queue accepts jobs from any user."
+fi
+IP="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
+if [ -n "$IP" ] && nc -z -w2 "$IP" 631 2>/dev/null; then
+  ok "Print service is reachable on the network ($IP:631)."
+else
+  fail "Nothing is listening on the network for printing." "Turn on Printer Sharing: System Settings > General > Sharing."
+fi
+# 5. Relay
+LABEL="com.printerrelay.$(printf '%s' "$QUEUE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9.\n-' '-')"
+if launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | grep -q 'state = running'; then
+  ok "Relay service is running."
+else
+  fail "The relay service is not running." "Run ./install.sh again, or: launchctl kickstart -k gui/$(id -u)/$LABEL"
+fi
+# What does the relay say it is advertising, and do phones actually see that name?
+SF="$HOME/Library/Application Support/PrinterRelay/status-$QUEUE.txt"
+RSTATE=""; ADNAME=""
+if [ -f "$SF" ]; then
+  while IFS='=' read -r k v; do
+    case "$k" in state) RSTATE=$v ;; adname) ADNAME=$v ;; esac
+  done < "$SF"
+fi
+TMP="$(mktemp)"
+( dns-sd -B _ipp._tcp,_universal local. >"$TMP" 2>&1 & p=$!; sleep 3; kill $p 2>/dev/null )
+if [ -n "$ADNAME" ] && grep -qF "$ADNAME" "$TMP"; then
+  if [ "$RSTATE" = "offline" ] && [ "$USB_STATE" != "ok" ]; then
+    warn "Phones currently see the printer as \"$ADNAME\"." "Fix the USB connection; the name returns to normal automatically."
+  elif [ "$RSTATE" = "offline" ]; then
+    warn "The printer is back, but phones still see \"$ADNAME\"." "The relay updates this within a few seconds; run this check again."
+  elif [ "$USB_STATE" = "missing" ]; then
+    warn "The printer is unplugged, but phones still see it as \"$ADNAME\"." "The relay marks it OFFLINE about 10 seconds after the disconnect and shows a notification."
+  else
+    ok "Printer is advertised to iPhones/iPads as \"$ADNAME\"."
+  fi
+else
+  fail "No AirPrint advertisement found on the network." "Check the relay log: ~/Library/Logs/PrinterRelay-$QUEUE.log. Some Wi-Fi networks block Bonjour (guest/isolated networks)."
+fi
+rm -f "$TMP"
+
+echo
+if [ "$BAD" -eq 0 ]; then echo "Result: no problems found."; else echo "Result: $BAD problem(s) found. See the [FAIL] lines above."; fi
+[ "${2:-}" = "--notify-test" ] && "$(cd "$(dirname "$0")" && pwd)/printer-relay" --notify "USB Printer Relay" "Notifications work."
+exit $((BAD > 0))

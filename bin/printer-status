@@ -1,0 +1,35 @@
+#!/bin/bash
+# Summarises all running relays for the menu bar app. Output lines:
+#   overall|online|offline|problem|none   doctor|path   queue1|name
+#   queue|<queue>|<state>|<jobs>|<model>  notify|<id>|<title>|<body>
+# Cheap by design: two external processes (date, stat), everything else is bash builtins.
+D="$HOME/Library/Application Support/PrinterRelay"
+now=$(date +%s)
+declare -a files; for f in "$D"/status-*.txt; do [ -f "$f" ] && files+=("$f"); done
+mt() { # mtime of $1 from the single stat call below
+  local l; for l in "${MT[@]}"; do [ "${l%%|*}" = "$1" ] && { echo "${l##*|}"; return; }; done; echo 0; }
+MT=(); while IFS= read -r l; do MT+=("$l"); done < <(stat -f '%N|%m' "${files[@]}" "$D/notify.txt" 2>/dev/null)
+lines=""; overall=none; first=""
+for f in "${files[@]}"; do
+  state=""; model=""; jobs=0; queue=""
+  while IFS='=' read -r k v; do
+    case "$k" in state) state=$v;; model) model=$v;; jobs) jobs=$v;; queue) queue=$v;; esac
+  done < "$f"
+  [ "$state" = stopped ] && continue
+  [ $(( now - $(mt "$f") )) -gt 45 ] && state=unresponsive
+  lines="$lines"$'\n'"queue|$queue|$state|$jobs|$model"
+  [ -z "$first" ] && first="$queue"
+  case "$state" in
+    online)  [ "$overall" = none ] && overall=online ;;
+    offline) [ "$overall" != problem ] && overall=offline ;;
+    *)       overall=problem ;;
+  esac
+done
+echo "overall|$overall"
+echo "doctor|$D/printer-doctor"
+echo "queue1|$first"
+[ -n "$lines" ] && printf '%s\n' "${lines#?}"
+if [ -f "$D/notify.txt" ] && [ $(( now - $(mt "$D/notify.txt") )) -le 60 ]; then
+  { read -r id; read -r title; read -r body; } < "$D/notify.txt"
+  echo "notify|$id|$title|$body"
+fi

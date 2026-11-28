@@ -1,0 +1,159 @@
+-- USB Printer Relay menu bar app: status icon + notifications.
+-- Reads a summary from printer-status every couple of seconds.
+use AppleScript version "2.7"
+use framework "Foundation"
+use framework "AppKit"
+use scripting additions
+
+property statusItem : missing value
+property stateMenuItem : missing value
+property jobsMenuItem : missing value
+property lastNotifyId : ""
+property supportDir : ""
+property firstQueue : ""
+property doctorPath : ""
+property lastKey : ""
+
+on run
+	set supportDir to (POSIX path of (path to home folder)) & "Library/Application Support/PrinterRelay/"
+	set theApp to current application's NSApplication's sharedApplication()
+	theApp's setActivationPolicy:(current application's NSApplicationActivationPolicyAccessory)
+	
+	set statusItem to current application's NSStatusBar's systemStatusBar()'s statusItemWithLength:(current application's NSVariableStatusItemLength)
+	set theMenu to current application's NSMenu's alloc()'s initWithTitle:"USB Printer Relay"
+	set stateMenuItem to theMenu's addItemWithTitle:"Starting…" action:(missing value) keyEquivalent:""
+	set jobsMenuItem to theMenu's addItemWithTitle:"" action:(missing value) keyEquivalent:""
+	theMenu's addItem:(current application's NSMenuItem's separatorItem())
+	set theItem to theMenu's addItemWithTitle:"Check Printer Health…" action:"runDoctor:" keyEquivalent:""
+	theItem's setTarget:me
+	set theItem to theMenu's addItemWithTitle:"Open Log" action:"openLog:" keyEquivalent:""
+	theItem's setTarget:me
+	theMenu's addItem:(current application's NSMenuItem's separatorItem())
+	set theItem to theMenu's addItemWithTitle:"Hide Menu Bar Icon" action:"hideIcon:" keyEquivalent:""
+	theItem's setTarget:me
+	statusItem's setMenu:theMenu
+	my setIcon:"printer" tip:"USB Printer Relay" title:""
+	my tick()
+end run
+
+on idle
+	my tick()
+	return 5
+end idle
+
+on tick()
+	try
+		set out to do shell script quoted form of (supportDir & "printer-status")
+	on error
+		return
+	end try
+	set overall to "none"
+	set queueLines to {}
+	set totalJobs to 0
+	set AppleScript's text item delimiters to "|"
+	repeat with ln in paragraphs of out
+		set parts to text items of (ln as text)
+		if (count of parts) > 1 then
+			set k to item 1 of parts
+			if k is "overall" then
+				set overall to item 2 of parts
+			else if k is "doctor" then
+				set doctorPath to item 2 of parts
+			else if k is "queue1" then
+				set firstQueue to item 2 of parts
+			else if k is "queue" and (count of parts) > 4 then
+				set stateText to item 3 of parts
+				set lineText to item 5 of parts
+				if stateText is "online" then
+					set lineText to lineText & " — Ready"
+				else if stateText is "offline" then
+					set lineText to lineText & " — OFFLINE: check the USB cable and power"
+				else
+					set lineText to lineText & " — relay not responding"
+				end if
+				set end of queueLines to lineText
+				try
+					set totalJobs to totalJobs + (item 4 of parts as integer)
+				end try
+			else if k is "notify" and (count of parts) > 3 then
+				if (item 2 of parts) is not lastNotifyId then
+					set lastNotifyId to item 2 of parts
+					display notification (item 4 of parts) with title (item 3 of parts)
+				end if
+			end if
+		end if
+	end repeat
+	set AppleScript's text item delimiters to ""
+	
+	if overall is "none" then
+		-- relay stopped or uninstalled: remove the icon by quitting
+		quit
+		return
+	end if
+	
+	set AppleScript's text item delimiters to linefeed
+	stateMenuItem's setTitle:(queueLines as text)
+	set AppleScript's text item delimiters to ""
+	if totalJobs is 0 then
+		jobsMenuItem's setTitle:"No jobs waiting"
+	else if totalJobs is 1 then
+		jobsMenuItem's setTitle:"1 job waiting"
+	else
+		jobsMenuItem's setTitle:((totalJobs as text) & " jobs waiting")
+	end if
+	
+	-- redraw only when something changed
+	set theKey to overall & "|" & (queueLines as text)
+	if theKey is not lastKey then
+		set lastKey to theKey
+		if overall is "online" then
+			my setIcon:"printer" tip:"USB Printer Relay: USB printer ready" title:""
+		else if overall is "offline" then
+			my setIcon:"exclamationmark.triangle.fill" tip:"USB Printer Relay: USB printer not connected" title:" Offline"
+		else
+			my setIcon:"exclamationmark.triangle.fill" tip:"USB Printer Relay: not responding" title:" !"
+		end if
+	end if
+	-- hide/show preference, read natively (no extra process)
+	set defs to current application's NSUserDefaults's standardUserDefaults()
+	defs's synchronize()
+	statusItem's setVisible:(not ((defs's boolForKey:"hidden") as boolean))
+end tick
+
+on setIcon:symbolName tip:tipText title:titleText
+	set img to current application's NSImage's imageWithSystemSymbolName:symbolName accessibilityDescription:tipText
+	if img is not missing value then img's setTemplate:true
+	statusItem's button()'s setImage:img
+	statusItem's button()'s setTitle:titleText
+	statusItem's button()'s setToolTip:tipText
+	-- record what is shown (only runs when the state changes), so it can be checked without a screenshot
+	if img is missing value then
+		set imgOk to "no-symbol"
+	else
+		set imgOk to "symbol-ok"
+	end if
+	try
+		do shell script "printf '%s|%s|%s\\n' " & quoted form of symbolName & " " & quoted form of titleText & " " & quoted form of imgOk & " > " & quoted form of (supportDir & "icon-state.txt")
+	end try
+end setIcon:tip:title:
+
+on runDoctor:sender
+	set cmdFile to supportDir & "health-check.command"
+	set body to "#!/bin/bash" & linefeed & "clear" & linefeed & quoted form of doctorPath & " " & quoted form of firstQueue & linefeed & "echo" & linefeed & "read -n 1 -s -r -p 'Press any key to close.'" & linefeed
+	do shell script "printf '%s' " & quoted form of body & " > " & quoted form of cmdFile & " && chmod +x " & quoted form of cmdFile & " && open " & quoted form of cmdFile
+end runDoctor:
+
+on openLog:sender
+	do shell script "open -a Console " & quoted form of ((POSIX path of (path to home folder)) & "Library/Logs/PrinterRelay-" & firstQueue & ".log")
+end openLog:
+
+on hideIcon:sender
+	current application's NSUserDefaults's standardUserDefaults()'s setBool:true forKey:"hidden"
+	statusItem's setVisible:false
+	display notification "To show it again, open the “USB Printer Relay” app or run: printer-relay --menubar show" with title "Menu bar icon hidden"
+end hideIcon:
+
+on reopen
+	current application's NSUserDefaults's standardUserDefaults()'s setBool:false forKey:"hidden"
+	statusItem's setVisible:true
+end reopen

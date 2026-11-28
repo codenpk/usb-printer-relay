@@ -1,0 +1,202 @@
+#!/bin/bash
+# printer-relay QUEUE [DISPLAY NAME]
+# Advertises a shared CUPS queue as an AirPrint printer using macOS's own
+# mDNSResponder (dns-sd -R), and watches the USB connection:
+#   - printer unplugged/off  -> macOS notification, and the printer is renamed
+#                               "<name> (OFFLINE - check USB)" on iPhones/iPads
+#   - printer back           -> name restored, notification, waiting jobs print
+# Runs in the foreground until terminated.
+#
+# Env: PRINTER_RELAY_POLL_SECONDS (default 3), PRINTER_RELAY_OFFLINE_AFTER (default 2 polls),
+#      PRINTER_RELAY_TEST_STATE_FILE (testing: file containing "online" or "offline").
+set -u
+
+QUEUE="${1:-}"
+if [ -z "$QUEUE" ]; then
+  echo "Usage: printer-relay QUEUE [DISPLAY NAME]" >&2
+  echo "Queues:" >&2
+  lpstat -e >&2
+  exit 1
+fi
+POLL="${PRINTER_RELAY_POLL_SECONDS:-5}"
+OFFLINE_AFTER="${PRINTER_RELAY_OFFLINE_AFTER:-2}"
+HEARTBEAT_EVERY=3   # polls between status-file refreshes (menu bar icon)
+
+log() { echo "$(date '+%F %T') printer-relay: $*"; }
+
+# Menu bar app ("USB Printer Relay.app", built by install.sh) shows the status icon and posts
+# notifications under its own name. A bare osascript run from launchd is silently dropped.
+APPDIR="$HOME/Library/Application Support/PrinterRelay"
+APP="$APPDIR/USB Printer Relay.app"
+app_running() { lsappinfo find bundleid=com.printerrelay.app 2>/dev/null | grep -q .; }
+ensure_app() {
+  [ -d "$APP" ] || return 0
+  app_running && return 0
+  out="$(open -g -a "$APP" 2>&1)" || log "could not launch menu bar app: $out"
+  return 0
+}
+notify() {
+  if [ -d "$APP" ]; then
+    printf '%s\n%s\n%s\n' "$(date +%s)$RANDOM" "$1" "$2" > "$APPDIR/notify.txt"
+    ensure_app
+  else
+    osascript -e 'on run argv' -e 'display notification (item 2 of argv) with title (item 1 of argv)' \
+      -e 'end run' -- "$1" "$2" >/dev/null 2>&1 || true
+  fi
+}
+
+# Extra modes (no queue): printer-relay --notify TITLE BODY | --menubar show|hide
+case "$QUEUE" in
+  --notify) notify "${2:-USB Printer Relay}" "${3:-Test notification}"; exit 0 ;;
+  --menubar)
+    case "${2:-}" in
+      show) defaults write com.printerrelay.app hidden -bool false; ensure_app ;;
+      hide) defaults write com.printerrelay.app hidden -bool true ;;
+      *) echo "Usage: printer-relay --menubar show|hide" >&2; exit 1 ;;
+    esac
+    exit 0 ;;
+esac
+
+# Ask CUPS what this queue really supports; never advertise more than that.
+ATTRS="$(ipptool -tv "ipp://localhost/printers/$QUEUE" get-printer-attributes.test 2>/dev/null)"
+if [ -z "$ATTRS" ] || ! printf '%s' "$ATTRS" | grep -q 'document-format-supported'; then
+  log "cannot read attributes for queue '$QUEUE' (is it present and CUPS running?)" >&2
+  exit 1
+fi
+attr() { printf '%s\n' "$ATTRS" | sed -n "s/^ *$1 ([^)]*) = //p" | head -1; }
+
+FORMATS="$(attr document-format-supported)"
+MODEL="$(attr printer-make-and-model)"; MODEL="${MODEL:-$QUEUE}"
+COLOR_SUP="$(attr color-supported)"
+SIDES="$(attr sides-supported)"
+
+# pdl: advertise only formats CUPS accepts, in iOS preference order.
+PDL=""
+for f in application/pdf image/urf image/pwg-raster image/jpeg image/png; do
+  case ",$FORMATS," in *",$f,"*) PDL="${PDL:+$PDL,}$f" ;; esac
+done
+if [ -z "$PDL" ]; then
+  log "queue '$QUEUE' accepts none of PDF/URF/PWG/JPEG/PNG; AirPrint will not work." >&2
+  exit 1
+fi
+
+COLOR=F;  [ "$COLOR_SUP" = "true" ] && COLOR=T
+DUPLEX=F; case "$SIDES" in *two-sided*) DUPLEX=T ;; esac
+
+TXT=(
+  "txtvers=1" "qtotal=1" "rp=printers/$QUEUE" "ty=$MODEL" "product=($MODEL)"
+  "pdl=$PDL" "Color=$COLOR" "Duplex=$DUPLEX"
+  "Copies=T" "Transparent=T" "Binary=T" "Fax=F" "Scan=F" "priority=0"
+  "kind=document,envelope,photo" "printer-state=3" "printer-type=0x809046"
+)
+# URF is required by iOS to treat the printer as AirPrint; only when CUPS can take image/urf.
+case ",$PDL," in
+  *,image/urf,*) TXT+=("URF=CP1,W8,SRGB24,RS300,V1.4") ;;
+  *)             TXT+=("URF=none") ;;
+esac
+
+if [ -n "${2:-}" ]; then
+  BASE="$2"; ONLINE_NAME="$2"
+else
+  BASE="$MODEL"; ONLINE_NAME="$MODEL (Relay)"
+fi
+OFFLINE_NAME="$BASE (OFFLINE - check USB)"
+
+# ---- connection probe -------------------------------------------------------
+# Kept cheap on purpose: in steady state one check = one process (the CUPS USB backend).
+device_uri() { lpstat -v "$QUEUE" 2>/dev/null | sed -n 's/^device for [^:]*: //p' | head -1; }
+URI=""; URI_AGE=999
+refresh_uri() {   # re-read the queue's device only now and then (or while offline)
+  if [ -z "$URI" ] || [ "$URI_AGE" -ge 20 ]; then URI="$(device_uri)"; URI_AGE=0; fi
+  URI_AGE=$((URI_AGE+1))
+}
+
+# Returns 0 if the printer is reachable. Non-USB queues are always considered reachable.
+probe() {
+  if [ -n "${PRINTER_RELAY_TEST_STATE_FILE:-}" ]; then
+    [ "$(cat "$PRINTER_RELAY_TEST_STATE_FILE" 2>/dev/null)" = "online" ]; return
+  fi
+  refresh_uri
+  case "$URI" in usb://*) ;; *) return 0 ;; esac
+  local found; found="$(/usr/libexec/cups/backend/usb 2>/dev/null)"
+  case "$found" in *"direct $URI "*) return 0 ;; esac
+  # Queue URI without a serial: match on the make/model part.
+  case "$URI" in *\?*) ;; *) case "$found" in *"direct $URI?"*) return 0 ;; esac ;; esac
+  # Not listed. A device that is busy printing may be missing from the list; ask CUPS (rare path).
+  if lpstat -p "$QUEUE" 2>/dev/null | grep -q 'now printing' \
+     && ! lpstat -l -p "$QUEUE" 2>/dev/null | grep -q 'offline-report'; then
+    return 0
+  fi
+  URI_AGE=999   # while offline, re-read the device each time (the queue may have been re-added)
+  return 1
+}
+
+pending_jobs() { local n; n="$(lpstat -o "$QUEUE" 2>/dev/null | grep -c . || true)"; echo "${n:-0}"; }
+
+# ---- status for the menu bar icon --------------------------------------------
+STATUS_FILE="$APPDIR/status-$QUEUE.txt"
+write_status() { # $1 = online | offline | stopped
+  { echo "state=$1"; echo "model=$MODEL"; echo "jobs=$(pending_jobs)"; echo "queue=$QUEUE"; echo "adname=$CURRENT_NAME"; } > "$STATUS_FILE.tmp" \
+    && mv "$STATUS_FILE.tmp" "$STATUS_FILE"
+}
+
+# ---- advertisement ----------------------------------------------------------
+ADV_PID=""; CURRENT_NAME=""
+start_adv() { # $1 service name, $2 note shown to users
+  CURRENT_NAME="$1"
+  dns-sd -R "$1" "_ipp._tcp,_universal" local. 631 "${TXT[@]}" "note=$2" >/dev/null 2>&1 &
+  ADV_PID=$!
+}
+stop_adv() {
+  if [ -n "$ADV_PID" ]; then kill "$ADV_PID" 2>/dev/null; wait "$ADV_PID" 2>/dev/null; fi
+  ADV_PID=""
+}
+cleanup() { stop_adv; write_status stopped; log "stopped"; exit 0; }
+trap cleanup TERM INT
+
+go_online() {
+  stop_adv; start_adv "$ONLINE_NAME" "USB Printer Relay for Mac"; write_status online
+  local n; n="$(pending_jobs)"
+  log "printer ONLINE - advertising '$ONLINE_NAME' (pdl=$PDL), $n job(s) waiting"
+  if [ "$n" -gt 0 ]; then
+    notify "USB printer connected" "$MODEL is back. $n waiting job(s) will print now."
+  else
+    notify "USB printer connected" "$MODEL is ready to print."
+  fi
+}
+go_offline() {
+  stop_adv; start_adv "$OFFLINE_NAME" "Printer offline - check USB cable and power on the Mac's printer"; write_status offline
+  local n; n="$(pending_jobs)"
+  log "printer OFFLINE - advertising '$OFFLINE_NAME', $n job(s) waiting"
+  notify "USB printer not connected" \
+    "$MODEL is not detected on USB. Check the cable and that it is powered on. Jobs from iPhones will wait and print when it is back."
+}
+
+# ---- main loop --------------------------------------------------------------
+mkdir -p "$APPDIR"
+if probe; then STATE=online; else STATE=offline; fi
+if [ "$STATE" = online ]; then
+  start_adv "$ONLINE_NAME" "USB Printer Relay for Mac"; write_status online
+  log "printer ONLINE - advertising '$ONLINE_NAME' (pdl=$PDL)"
+  ensure_app
+else
+  go_offline
+fi
+
+bad=0; tick=0
+while :; do
+  sleep "$POLL" & wait $!          # 'wait' lets SIGTERM interrupt the sleep immediately
+  if probe; then seen=online; else seen=offline; fi
+  tick=$((tick+1))
+  if [ "$seen" = "$STATE" ]; then
+    bad=0
+    # heartbeat: the menu bar icon treats a stale status file as "not responding"
+    [ $((tick % HEARTBEAT_EVERY)) -eq 0 ] && write_status "$STATE"
+    continue
+  fi
+  if [ "$seen" = offline ]; then   # debounce: avoid flapping on brief USB hiccups
+    bad=$((bad+1)); [ "$bad" -lt "$OFFLINE_AFTER" ] && continue
+  fi
+  bad=0; STATE="$seen"
+  if [ "$STATE" = online ]; then go_online; else go_offline; fi
+done

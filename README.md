@@ -1,0 +1,121 @@
+# USB Printer Relay for Mac
+
+**Print from your iPhone or iPad to the USB printer plugged into your Mac.**
+
+Got a printer with no Wi-Fi, one that only has a USB cable? USB Printer Relay turns it into an
+AirPrint printer for your whole home or office. Your Mac shares the USB printer, announces it
+on the network, and watches the USB connection. If the cable is pulled or the printer is
+switched off, you get a Mac notification and the printer is marked "OFFLINE - check USB" on
+your phone, instead of print jobs silently disappearing.
+
+- Made for **USB printers**: it detects when the USB printer is unplugged or powered off.
+- Menu bar icon showing the USB printer's status, and a health check that explains problems
+  in plain English.
+- No Python and no extra software. It uses only tools that ship with macOS.
+
+## Which USB printers work?
+Any USB printer your Mac can already print to, from any brand, not just HP. The relay doesn't
+look at the brand. It uses the printer queue macOS already created for your USB printer.
+If it prints from the Mac, it can print from the phone.
+
+Tested so far: **HP Ink Tank 310 (USB)**. If you try another USB printer, please report what
+worked. Printers that macOS can't print to over USB, such as some very old "Windows-only"
+models, won't work. Printers on the network instead of USB also work for sharing, but the
+USB unplug alerts only apply to USB printers.
+
+## Requirements
+- macOS with your USB printer added in **System Settings > Printers & Scanners**
+- **Printer Sharing** turned on: System Settings > General > Sharing > Printer Sharing
+- Your iPhone and Mac on the same Wi-Fi network
+- The Mac awake and logged in. The relay is a per-user LaunchAgent, so it stops at logout.
+
+## Install
+1. Download and unzip `usb-printer-relay-<version>.zip`. Check the download against the
+   published `.sha256` file with `shasum -a 256 usb-printer-relay-<version>.zip`.
+2. Open **Terminal**, drag the unzipped folder in after typing `cd `, and press Return.
+3. Run:
+```
+./install.sh
+```
+The installer lists your printer queues and asks which one to share. You can also pass
+options: `./install.sh --queue MY_QUEUE --name "Office Printer" --yes`
+
+If the queue isn't shared yet, the installer asks before changing it. It never changes
+global CUPS settings. Nothing needs `cupsctl --remote-any`, because macOS already allows
+printing from your local subnet.
+
+On the iPhone, open Share > Print > Select Printer.
+
+## When the printer is unplugged or off
+The relay checks the USB connection every few seconds, so a dead cable doesn't turn into
+silent failures:
+- **On the Mac,** a notification says the printer isn't connected, with the likely fixes. A
+  second one appears when it's back, including how many waiting jobs will print.
+- **On the iPhone,** the printer is renamed **"<name> (OFFLINE - check USB)"**. If someone
+  sends a job anyway, it waits in the queue and prints once the printer returns.
+  The name goes back to normal on its own.
+
+## Menu bar icon
+While the relay runs, a printer icon shows in the menu bar. It turns into a warning triangle
+when the printer is offline or the relay stops responding. The menu shows the printer's
+status and waiting jobs, plus:
+- **Check Printer Health…** runs the doctor in Terminal.
+- **Open Log** opens the relay log in Console.
+- **Hide Menu Bar Icon** hides the icon. The relay keeps running and notifications still arrive.
+
+To show the icon again, open **USB Printer Relay** (Spotlight or
+`~/Library/Application Support/PrinterRelay/`), or run
+`~/Library/Application Support/PrinterRelay/printer-relay --menubar show`.
+The icon disappears by itself when the relay is uninstalled or stopped.
+
+Notifications come from the same small helper app, "USB Printer Relay", which the installer
+builds. The first time, macOS may ask to allow its notifications. If none appear, check
+System Settings > Notifications > USB Printer Relay.
+
+## Something wrong? Run the doctor
+```
+./doctor.sh MY_QUEUE
+```
+It checks the USB connection, queue state, waiting jobs, sharing, user restrictions,
+network reachability, the relay service and the Bonjour advertisement. Each problem comes
+with a plain-English fix.
+
+## Uninstall
+```
+./uninstall.sh --queue MY_QUEUE     # one printer
+./uninstall.sh --all                # everything
+```
+
+## How it works
+`bin/printer-relay` asks CUPS what the queue supports (PDF, URF, PWG-Raster, JPEG, PNG,
+colour, duplex). It then registers an `_ipp._tcp` service with the `_universal` subtype,
+which is what iOS looks for, through macOS's own `dns-sd`. The advertised formats come from
+the queue, not from a fixed list. Because macOS's mDNSResponder publishes the record, it
+follows IP and Wi-Fi changes. launchd restarts the relay if it exits.
+
+## Troubleshooting
+- **Log:** `~/Library/Logs/PrinterRelay-<queue>.log`
+- **Check the advertisement:** `dns-sd -B _ipp._tcp,_universal local.`
+- **Status:** `launchctl print gui/$(id -u)/com.printerrelay.<queue-lowercase-with-hyphens>`
+- **Printer not shown on the iPhone:**
+  - Check that Printer Sharing is on.
+  - Check that nothing is listening on port 631 only on localhost: `nc -z <mac-ip> 631`.
+  - Restart Wi-Fi on the phone.
+  - A network with client isolation (some guest networks and mesh systems) blocks Bonjour.
+- **The printer shows up but jobs don't print:** run `./doctor.sh MY_QUEUE`. If the cause is
+  an authorization error, check `/var/log/cups/error_log` for
+  `client-error-not-authorized`. The queue is restricted to specific users. Run
+  `sudo lpadmin -p MY_QUEUE -u allow:all`, or set Printer Sharing > (i) > Users to Everyone.
+  The installer offers to do this.
+- **A duplicate or old entry appears:** Bonjour caches entries for a while. It clears after a
+  few minutes.
+
+## Status
+Tested on macOS 26 with an HP Ink Tank 310 over USB. The relay and installer have been verified
+to advertise the right service type, subtype and TXT record. Printing from a real iOS device
+hasn't been verified yet, so test it on your own device before relying on it.
+
+## Trademarks and license
+"AirPrint" is a trademark of Apple Inc. This project is independent and is not affiliated
+with or endorsed by Apple; it makes a printer shared from your Mac discoverable by
+AirPrint-capable devices. Released under the MIT license (see `LICENSE`).
