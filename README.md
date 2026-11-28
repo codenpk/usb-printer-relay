@@ -74,6 +74,8 @@ when the printer is offline or the relay stops responding. The menu shows the pr
 status and waiting jobs, plus:
 - **Check Printer Health…** runs the doctor in Terminal.
 - **Open Log** opens the relay log in Console.
+- **Send Test Notification** and **Notification Settings…** check that macOS shows alerts
+  (look for "USB Printer Relay" in the list, and make sure Allow Notifications is on).
 - **Hide Menu Bar Icon** hides the icon. The relay keeps running and notifications still arrive.
 - **Quit USB Printer Relay…** stops everything: the relay and the icon. Your USB printer stops
   appearing on phones. Open **USB Printer Relay** again to start sharing, or log in again.

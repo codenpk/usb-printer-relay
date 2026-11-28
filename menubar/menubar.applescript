@@ -31,6 +31,10 @@ on run
 	theItem's setTarget:me
 	set theItem to theMenu's addItemWithTitle:"Open Log" action:"openLog:" keyEquivalent:""
 	theItem's setTarget:me
+	set theItem to theMenu's addItemWithTitle:"Send Test Notification" action:"testNotification:" keyEquivalent:""
+	theItem's setTarget:me
+	set theItem to theMenu's addItemWithTitle:"Notification Settings…" action:"openNotificationSettings:" keyEquivalent:""
+	theItem's setTarget:me
 	theMenu's addItem:(current application's NSMenuItem's separatorItem())
 	set theItem to theMenu's addItemWithTitle:"Hide Menu Bar Icon" action:"hideIcon:" keyEquivalent:""
 	theItem's setTarget:me
@@ -84,7 +88,12 @@ on tick()
 			else if k is "notify" and (count of parts) > 3 then
 				if (item 2 of parts) is not lastNotifyId then
 					set lastNotifyId to item 2 of parts
-					display notification (item 4 of parts) with title (item 3 of parts)
+					try
+						display notification (item 4 of parts) with title (item 3 of parts)
+						my logLine("posted " & (item 2 of parts))
+					on error errText
+						my logLine("notification error: " & errText)
+					end try
 				end if
 			end if
 		end if
@@ -186,3 +195,26 @@ on quitAll:sender
 	end try
 	quit
 end quitAll:
+
+-- Small diagnostic log (kept short) so "no notification" can be investigated.
+on logLine(txt)
+	try
+		do shell script "f=" & quoted form of (supportDir & "app.log") & "; echo \"$(date '+%F %T') \"" & quoted form of txt & " >> \"$f\"; tail -n 50 \"$f\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\""
+	end try
+end logLine
+
+-- Lets people check that macOS shows our notifications (and fix it if not).
+on testNotification:sender
+	try
+		display notification "If you can read this, alerts about your USB printer will show up like this." with title "USB Printer Relay"
+		my logLine("test notification posted")
+	on error errText
+		my logLine("test notification error: " & errText)
+	end try
+end testNotification:
+
+on openNotificationSettings:sender
+	try
+		do shell script "open 'x-apple.systempreferences:com.apple.Notifications-Settings.extension'"
+	end try
+end openNotificationSettings:
