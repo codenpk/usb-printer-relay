@@ -25,6 +25,8 @@ for t in lpstat lpoptions ipptool dns-sd launchctl; do
 done
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=lib/user-files.sh
+. "$SRC/lib/user-files.sh"
 confirm() { [ "$YES" = 1 ] && return 0; read -r -p "$1 [y/N] " a; [ "$a" = y ] || [ "$a" = Y ]; }
 is_shared() { lpoptions -p "$1" 2>/dev/null | grep -q 'printer-is-shared=true'; }
 
@@ -126,6 +128,13 @@ fi
 
 LABEL="com.printerrelay.$(printf '%s' "$QUEUE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9.\n-' '-')"
 
+DAEMON_PLIST="/Library/LaunchDaemons/com.printerrelay.daemon.${LABEL#com.printerrelay.}.plist"
+if [ -f "$DAEMON_PLIST" ]; then
+  echo "'$QUEUE' is already set up in always-on mode (a system service). Running both would advertise it twice." >&2
+  echo "Remove always-on mode first: ./uninstall-always-on.sh --queue $QUEUE" >&2
+  exit 1
+fi
+
 # Test mode: run in the foreground, install nothing.
 if [ "$TEST" = 1 ]; then
   if launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
@@ -139,29 +148,9 @@ if [ "$TEST" = 1 ]; then
 fi
 
 # 4. Install files and the LaunchAgent.
-APPDIR="$HOME/Library/Application Support/PrinterRelay"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/PrinterRelay-$QUEUE.log"
-mkdir -p "$APPDIR" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
-install -m 755 "$SRC/bin/printer-relay" "$APPDIR/printer-relay"
-install -m 755 "$SRC/bin/printer-doctor" "$APPDIR/printer-doctor"
-
-# Menu bar app: status icon + notifications under their own name (not Script Editor).
-install -m 755 "$SRC/bin/printer-status" "$APPDIR/printer-status"
-APP="$APPDIR/USB Printer Relay.app"
-if lsappinfo find bundleid=com.printerrelay.app 2>/dev/null | grep -q .; then
-  osascript -e 'tell application id "com.printerrelay.app" to quit' >/dev/null 2>&1 || true
-  sleep 1
-fi
-rm -rf "$APP"
-if osacompile -s -o "$APP" "$SRC/menubar/menubar.applescript" 2>/dev/null; then
-  plutil -replace CFBundleIdentifier -string "com.printerrelay.app" "$APP/Contents/Info.plist"
-  plutil -replace CFBundleName -string "USB Printer Relay" "$APP/Contents/Info.plist"
-  plutil -replace LSUIElement -bool true "$APP/Contents/Info.plist"
-  codesign --force --deep -s - "$APP" >/dev/null 2>&1 || true
-else
-  echo "Note: could not build the menu bar app; no status icon or notifications."
-fi
+install_user_files
 
 xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 {

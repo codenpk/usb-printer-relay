@@ -37,7 +37,8 @@ Other commands: `usb-printer-relay doctor QUEUE`, `usb-printer-relay uninstall -
 - macOS with your USB printer added in **System Settings > Printers & Scanners**
 - **Printer Sharing** turned on: System Settings > General > Sharing > Printer Sharing
 - Your iPhone and Mac on the same Wi-Fi network
-- The Mac awake and logged in. The relay is a per-user LaunchAgent, so it stops at logout.
+- The Mac awake and logged in. By default the relay runs for your user and stops at logout; see
+  [Always-on mode](#always-on-mode-optional) to share from boot, before anyone logs in.
 
 ## Install
 1. Download and unzip `usb-printer-relay-<version>.zip`. Check the download against the
@@ -70,6 +71,28 @@ silent failures:
 - **On the iPhone,** the printer is renamed **"<name> (OFFLINE - check USB)"**. If someone
   sends a job anyway, it waits in the queue and prints once the printer returns.
   The name goes back to normal on its own.
+
+## Always-on mode (optional)
+By default the relay starts when you log in and stops when you log out. For a Mac that restarts
+unattended or is shared by several people, always-on mode shares your USB printer from boot,
+before anyone logs in:
+```
+./install-always-on.sh        # or: usb-printer-relay always-on
+```
+It asks for your password once, for the system part only. What it does:
+- Runs a system service as the unprivileged user `nobody` (not root), from files copied to the
+  root-owned `/Library/PrinterRelay`. It never runs anything from your home folder.
+- Replaces the normal per-user relay for that printer (it never runs both).
+- The menu bar icon and unplug alerts still work **while you are logged in**; the app starts at login
+  and shows notifications for the always-on printer. Before login there is no icon or alert.
+- The Mac still has to be on and awake. Quit in the menu stops only the icon, not the service.
+
+Undo with `./uninstall-always-on.sh --queue QUEUE`, then `./install.sh` to go back to the normal mode.
+Check it with `./doctor.sh QUEUE`; the service log is `/var/log/printer-relay-QUEUE.log`.
+
+**Testing status:** the service definition, the status flow and the menu bar behaviour are covered by
+automated tests, but the root-only steps (installing and starting the system service) have been
+checked by people running them, not by CI. Please report problems.
 
 ## When the Mac sleeps
 The Mac does the printing, so the safest setup is to keep it awake while you need to print. A

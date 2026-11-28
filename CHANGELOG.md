@@ -3,6 +3,9 @@
 All notable changes. Versions follow the release tags.
 
 ## Unreleased
+- Optional **always-on mode** (`install-always-on.sh` / `usb-printer-relay always-on`): shares the USB
+  printer from boot, before login, as a system service running as `nobody` from root-owned files.
+  The menu bar app notifies for it while you are logged in. Undo with `uninstall-always-on.sh`.
 - `./install.sh --all` sets up every shared USB printer; same-model printers get distinct names.
 - `doctor.sh` without a queue name checks every installed queue (the menu bar "Check Printer Health…" uses this).
 - Health check reports "Wake for network access" and whether a Bonjour sleep proxy exists (information only).

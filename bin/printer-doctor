@@ -5,9 +5,12 @@ QUEUE="${1:-}"
 if [ -z "$QUEUE" ]; then
   # No queue given: check every queue that has a relay installed.
   rc=0; found=0
-  for plist in "$HOME"/Library/LaunchAgents/com.printerrelay.*.plist; do
+  for plist in "$HOME"/Library/LaunchAgents/com.printerrelay.*.plist /Library/LaunchDaemons/com.printerrelay.daemon.*.plist; do
     [ -f "$plist" ] || continue
-    q="$(plutil -extract ProgramArguments.1 raw -o - "$plist" 2>/dev/null)" || continue
+    case "$plist" in
+      /Library/*) q="$(plutil -extract ProgramArguments.2 raw -o - "$plist" 2>/dev/null)" || continue ;;
+      *)          q="$(plutil -extract ProgramArguments.1 raw -o - "$plist" 2>/dev/null)" || continue ;;
+    esac
     found=1; echo
     "$0" "$q" || rc=1
   done
@@ -112,13 +115,27 @@ else
 fi
 # 5. Relay
 LABEL="com.printerrelay.$(printf '%s' "$QUEUE" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9.\n-' '-')"
-if launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | grep -q 'state = running'; then
+DAEMON_LABEL="com.printerrelay.daemon.${LABEL#com.printerrelay.}"
+RUN_DIR="${PRINTER_RELAY_EXTRA_STATUS_DIR:-/Library/PrinterRelay/run}"
+ALWAYS_ON=0; [ -f "/Library/LaunchDaemons/$DAEMON_LABEL.plist" ] && ALWAYS_ON=1
+if [ "$ALWAYS_ON" = 1 ]; then
+  # A system service: its status file is the unprivileged way to see that it is alive.
+  DSF="$RUN_DIR/status-$QUEUE.txt"
+  if [ -f "$DSF" ] && grep -q '^mode=daemon' "$DSF" && ! grep -q '^state=stopped' "$DSF" \
+     && [ $(( $(date +%s) - $(stat -f %m "$DSF") )) -le 45 ]; then
+    ok "Always-on relay is running (starts at boot, before login)."
+  else
+    fail "The always-on relay is not reporting in." \
+      "Look at /var/log/printer-relay-$QUEUE.log, then: sudo launchctl kickstart -k system/$DAEMON_LABEL (or undo with ./uninstall-always-on.sh --queue $QUEUE)"
+  fi
+elif launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | grep -q 'state = running'; then
   ok "Relay service is running."
 else
   fail "The relay service is not running." "Open the USB Printer Relay app (it restarts the service), or run ./install.sh again, or: launchctl kickstart -k gui/$(id -u)/$LABEL"
 fi
 # What does the relay say it is advertising, and do phones actually see that name?
 SF="$HOME/Library/Application Support/PrinterRelay/status-$QUEUE.txt"
+[ "$ALWAYS_ON" = 1 ] && SF="$RUN_DIR/status-$QUEUE.txt"
 RSTATE=""; ADNAME=""
 if [ -f "$SF" ]; then
   while IFS='=' read -r k v; do

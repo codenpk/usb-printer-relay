@@ -14,6 +14,8 @@ property firstQueue : ""
 property doctorPath : ""
 property lastKey : ""
 property launchedAt : missing value
+property seenStates : {}
+property daemonSeen : false
 
 on run
 	set supportDir to (POSIX path of (path to home folder)) & "Library/Application Support/PrinterRelay/"
@@ -61,6 +63,7 @@ on tick()
 	set overall to "none"
 	set queueLines to {}
 	set totalJobs to 0
+	set sawDaemon to false
 	set AppleScript's text item delimiters to "|"
 	repeat with ln in paragraphs of out
 		set parts to text items of (ln as text)
@@ -74,6 +77,10 @@ on tick()
 				set firstQueue to item 2 of parts
 			else if k is "queue" and (count of parts) > 4 then
 				set stateText to item 3 of parts
+				if (count of parts) > 5 and (item 6 of parts) is "daemon" then
+					set sawDaemon to true
+					my watchAlwaysOn(item 2 of parts, stateText, item 5 of parts)
+				end if
 				set lineText to item 5 of parts
 				if stateText is "online" then
 					set lineText to lineText & " — Ready"
@@ -100,6 +107,7 @@ on tick()
 		end if
 	end repeat
 	set AppleScript's text item delimiters to ""
+	set daemonSeen to sawDaemon
 	
 	if overall is "none" then
 		-- No relay is running. Allow a short grace period right after launch (the relay is
@@ -187,7 +195,11 @@ end startRelays
 on quitAll:sender
 	current application's NSApplication's sharedApplication()'s activateIgnoringOtherApps:true
 	try
-		display dialog "Quit USB Printer Relay?" & return & return & "Your USB printer will stop appearing on iPhones and iPads until you open USB Printer Relay again (or log in again)." with title "USB Printer Relay" buttons {"Cancel", "Quit"} default button "Quit" cancel button "Cancel" with icon note
+		if daemonSeen then
+			display dialog "Quit the USB Printer Relay menu bar app?" & return & return & "Printers set up as 'always on' keep being shared, but you will not see this icon or get unplug alerts until you open USB Printer Relay again." with title "USB Printer Relay" buttons {"Cancel", "Quit"} default button "Quit" cancel button "Cancel" with icon note
+		else
+			display dialog "Quit USB Printer Relay?" & return & return & "Your USB printer will stop appearing on iPhones and iPads until you open USB Printer Relay again (or log in again)." with title "USB Printer Relay" buttons {"Cancel", "Quit"} default button "Quit" cancel button "Cancel" with icon note
+		end if
 	on error
 		return
 	end try
@@ -240,3 +252,36 @@ on firstRunGuide()
 		my logLine("first-run guide: dismissed")
 	end try
 end firstRunGuide
+
+-- An always-on (LaunchDaemon) relay cannot show notifications itself, so watch its state here and
+-- notify when it changes. The first time a printer is seen, only a problem (offline) is announced.
+on watchAlwaysOn(queueName, stateText, modelText)
+	set found to false
+	repeat with i from 1 to count of seenStates
+		set entry to item i of seenStates
+		if entry starts with (queueName & "=") then
+			set found to true
+			set previous to text ((count of queueName) + 2) thru -1 of entry
+			if previous is not stateText then
+				set item i of seenStates to (queueName & "=" & stateText)
+				my announce(stateText, modelText)
+			end if
+			exit repeat
+		end if
+	end repeat
+	if not found then
+		set end of seenStates to (queueName & "=" & stateText)
+		if stateText is "offline" then my announce(stateText, modelText)
+	end if
+end watchAlwaysOn
+
+on announce(stateText, modelText)
+	try
+		if stateText is "offline" then
+			display notification (modelText & " is not detected on USB. Check the cable and that it is powered on. Jobs from iPhones will wait and print when it is back.") with title "USB printer not connected"
+		else if stateText is "online" then
+			display notification (modelText & " is ready to print.") with title "USB printer connected"
+		end if
+		my logLine("always-on notification: " & stateText)
+	end try
+end announce

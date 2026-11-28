@@ -11,6 +11,8 @@ case "$cmd" in
   install)   exec "$HERE/install.sh" "$@" ;;
   test)      exec "$HERE/install.sh" --test "$@" ;;
   uninstall) exec "$HERE/uninstall.sh" "$@" ;;
+  always-on)  exec "$HERE/install-always-on.sh" "$@" ;;
+  always-off) exec "$HERE/uninstall-always-on.sh" "$@" ;;
   doctor)    exec "$HERE/bin/printer-doctor" "$@" ;;
   version)   cat "$HERE/VERSION" ;;
   *) cat <<EOF
@@ -20,6 +22,8 @@ USB Printer Relay for Mac $(cat "$HERE/VERSION")
   usb-printer-relay install [--queue Q]      install and start at login
   usb-printer-relay doctor QUEUE             plain-English health check
   usb-printer-relay uninstall --queue Q|--all
+  usb-printer-relay always-on [--queue Q]    optional: share from boot, even before login (asks for your password)
+  usb-printer-relay always-off --queue Q|--all
 EOF
   ;;
 esac

@@ -29,16 +29,22 @@ log() { echo "$(date '+%F %T') printer-relay: $*"; }
 
 # Menu bar app ("USB Printer Relay.app", built by install.sh) shows the status icon and posts
 # notifications under its own name. A bare osascript run from launchd is silently dropped.
-APPDIR="$HOME/Library/Application Support/PrinterRelay"
+# Always-on mode (installed by install-always-on.sh) runs as a LaunchDaemon: no GUI session, so it
+# must not notify or launch the menu bar app; it only writes status where the app can read it.
+MODE="${PRINTER_RELAY_MODE:-agent}"
+APPDIR="${HOME:-/var/empty}/Library/Application Support/PrinterRelay"
+STATUS_DIR="${PRINTER_RELAY_STATUS_DIR:-$APPDIR}"
 APP="$APPDIR/USB Printer Relay.app"
 app_running() { lsappinfo find bundleid=com.printerrelay.app 2>/dev/null | grep -q .; }
 ensure_app() {
+  [ "$MODE" = daemon ] && return 0
   [ -d "$APP" ] || return 0
   app_running && return 0
   out="$(open -g -a "$APP" 2>&1)" || log "could not launch menu bar app: $out"
   return 0
 }
 notify() {
+  [ "$MODE" = daemon ] && return 0   # the menu bar app notices the change and notifies for us
   if [ -d "$APP" ]; then
     printf '%s\n%s\n%s\n' "$(date +%s)$RANDOM" "$1" "$2" > "$APPDIR/notify.txt"
     ensure_app
@@ -146,9 +152,9 @@ probe() {
 pending_jobs() { local n; n="$(lpstat -o "$QUEUE" 2>/dev/null | grep -c . || true)"; echo "${n:-0}"; }
 
 # ---- status for the menu bar icon --------------------------------------------
-STATUS_FILE="$APPDIR/status-$QUEUE.txt"
+STATUS_FILE="$STATUS_DIR/status-$QUEUE.txt"
 write_status() { # $1 = online | offline | stopped
-  { echo "state=$1"; echo "model=$MODEL"; echo "jobs=$(pending_jobs)"; echo "queue=$QUEUE"; echo "adname=$CURRENT_NAME"; } > "$STATUS_FILE.tmp" \
+  { echo "state=$1"; echo "model=$MODEL"; echo "jobs=$(pending_jobs)"; echo "queue=$QUEUE"; echo "adname=$CURRENT_NAME"; echo "mode=$MODE"; } > "$STATUS_FILE.tmp" \
     && mv "$STATUS_FILE.tmp" "$STATUS_FILE"
 }
 
@@ -193,7 +199,7 @@ if [ "${PRINTER_RELAY_DRY_RUN:-}" = 1 ]; then
 fi
 
 # ---- main loop --------------------------------------------------------------
-mkdir -p "$APPDIR"
+mkdir -p "$STATUS_DIR"
 if probe; then STATE=online; else STATE=offline; fi
 if [ "$STATE" = online ]; then
   start_adv "$ONLINE_NAME" "USB Printer Relay for Mac"; write_status online

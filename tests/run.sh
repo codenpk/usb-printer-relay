@@ -83,6 +83,41 @@ out="$(all color300 "$Q_UNSHARED"$'\n'"$Q_NET" 2>&1)"
 has "No shared USB printers found" "$out" && ok "nothing eligible -> clear message" || bad "nothing eligible -> clear message" "$out"
 all color300 "$Q_NET" >/dev/null 2>&1; [ $? -ne 0 ] && ok "nothing eligible -> non-zero exit" || bad "nothing eligible -> non-zero exit"
 
+echo "Always-on (daemon) mode"
+# status helper reads the system status folder and reports the mode
+H="$(mktemp -d)"; X="$(mktemp -d)"; mkdir -p "$H/Library/Application Support/PrinterRelay"
+printf 'state=offline\nmodel=M\njobs=2\nqueue=Z\nmode=daemon\n' > "$X/status-Z.txt"
+out="$(HOME="$H" PRINTER_RELAY_EXTRA_STATUS_DIR="$X" "$ROOT/bin/printer-status")"
+has "overall|offline" "$out" && has "queue|Z|offline|2|M|daemon" "$out" && ok "status helper reads always-on status and mode" || bad "status helper reads always-on status and mode" "$out"
+rm -rf "$H" "$X"
+# relay in daemon mode: writes status to PRINTER_RELAY_STATUS_DIR, touches nothing under HOME, sends no notification
+H="$(mktemp -d)"; X="$(mktemp -d)"; echo online > "$H/state"
+( HOME="$H" PRINTER_RELAY_DRY_RUN=0 PRINTER_RELAY_MODE=daemon PRINTER_RELAY_STATUS_DIR="$X" PRINTER_RELAY_TEST_STATE_FILE="$H/state" \
+  PRINTER_RELAY_POLL_SECONDS=1 STUB_FIXTURE=color300 STUB_DEVICE_URI="$URI" "$ROOT/bin/printer-relay" Q >/dev/null 2>&1 & echo $! > "$H/pid" )
+sleep 2; kill -TERM "$(cat "$H/pid")" 2>/dev/null; sleep 1
+st="$(cat "$X/status-Q.txt" 2>/dev/null)"
+has "mode=daemon" "$st" && ok "daemon relay writes status with mode=daemon" || bad "daemon relay writes status with mode=daemon" "$st"
+has "state=stopped" "$st" && ok "daemon relay marks itself stopped on TERM" || bad "daemon relay marks itself stopped on TERM" "$st"
+[ ! -e "$H/Library" ] && ok "daemon relay creates nothing under HOME" || bad "daemon relay creates nothing under HOME" "$(ls -R "$H/Library" | head -3)"
+rm -rf "$H" "$X"
+
+echo "Always-on installer (the parts that need no root)"
+PL="$("$ROOT/install-always-on.sh" --print-plist --queue My_Printer --name "Office Printer")"
+P="$(mktemp)"; printf '%s\n' "$PL" > "$P"
+plutil -lint "$P" >/dev/null 2>&1 && ok "service definition is a valid plist" || bad "service definition is a valid plist"
+has "<key>UserName</key><string>nobody</string>" "$PL" && ok "service runs as 'nobody', not root" || bad "service runs as 'nobody', not root"
+has "/Library/PrinterRelay/printer-relay" "$PL" && ok "service runs the root-owned copy" || bad "service runs the root-owned copy"
+has "PRINTER_RELAY_MODE</key><string>daemon" "$PL" && ok "service runs in daemon mode" || bad "service runs in daemon mode"
+case "$PL" in *"/Users/"*|*"/opt/homebrew"*) bad "service never points at user-writable folders" "$(echo "$PL" | grep -E '/Users/|/opt/homebrew')" ;; *) ok "service never points at user-writable folders" ;; esac
+has "com.printerrelay.daemon.my-printer" "$PL" && has "<string>Office Printer</string>" "$PL" && ok "label and display name are in the definition" || bad "label and display name are in the definition"
+rm -f "$P"
+out="$("$ROOT/install-always-on.sh" --root-phase --queue Q 2>&1 || true)"
+has "must run as root" "$out" && ok "the system part refuses to run without root" || bad "the system part refuses to run without root" "$out"
+out="$("$ROOT/install-always-on.sh" --queue 'bad;name' 2>&1 || true)"
+has "unsupported characters" "$out" && ok "unsafe queue names are rejected" || bad "unsafe queue names are rejected" "$out"
+out="$("$ROOT/uninstall-always-on.sh" 2>&1 || true)"
+has "Usage" "$out" && ok "uninstaller without arguments shows usage" || bad "uninstaller without arguments shows usage" "$out"
+
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

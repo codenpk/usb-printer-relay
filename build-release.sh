@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 V="$(cat VERSION)"; OUT="dist/usb-printer-relay-$V"
 rm -rf dist; mkdir -p "$OUT"
-for f in README.md VERSION install.sh uninstall.sh doctor.sh usb-printer-relay bin menubar; do cp -R "$f" "$OUT/"; done
+for f in README.md VERSION install.sh uninstall.sh install-always-on.sh uninstall-always-on.sh doctor.sh usb-printer-relay bin lib menubar; do cp -R "$f" "$OUT/"; done
 [ -f LICENSE ] && cp LICENSE "$OUT/"
 chmod 755 "$OUT"/*.sh "$OUT"/usb-printer-relay "$OUT"/bin/*
 for f in "$OUT"/*.sh "$OUT"/usb-printer-relay "$OUT"/bin/*; do bash -n "$f"; done
